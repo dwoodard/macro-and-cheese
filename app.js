@@ -34,11 +34,11 @@ function pick(j){
 }
 function food(i){let [name,...m]=Object.values(foods)[i];portion({name,m,meal,qty:1})}
 function browse(){
- main.innerHTML=`<h1>${page===2?'Saved recipes':'Recipe book'}</h1><div class=pair><button class=cta onclick="pantry()">＋ Ingredient</button><button class="cta camera" onclick="builder()"><svg class=cam viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg> Photo recipe</button></div><p class=sub>${meal?'Adding to '+meal+' · '+day:'Simple meals & snacks'} · Estimates per serving</p><input type=search placeholder="Search by recipe or ingredient" value="${esc(query)}" oninput="query=this.value;results()"><div class=scroll>${['Family','Mine','Meal prep',...meals,'30g+ protein','Under 300','All'].map(n=>`<button class="${n===category?'active':''}" onclick="category=this.textContent;page=category==='Saved'?2:1;render()">${n}</button>`).join('')}</div><div id=results class=grid></div>`
+ main.innerHTML=`<h1>${page===2?'Saved recipes':'Recipe book'}</h1><div class=pair><button class=cta onclick="pantry()">＋ Ingredient</button><button class="cta camera" onclick="builder()"><svg class=cam viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg> Photo recipe</button></div><p class=sub>${meal?'Adding to '+meal+' · '+day:'Simple meals & snacks'} · Estimates per serving</p><input type=search placeholder="Search by recipe or ingredient" value="${esc(query)}" oninput="query=this.value;results()"><div class=scroll>${['Family','Coffee','Drinks','Meals','Mine','Meal prep',...meals,'30g+ protein','Under 300','All'].map(n=>`<button class="${n===category?'active':''}" onclick="category=this.textContent;page=category==='Saved'?2:1;render()">${n}</button>`).join('')}</div><div id=results class=grid></div>`
  results()
 }
 function results(){
- $('#results').innerHTML=recipes.map((r,i)=>({r,i})).sort((a,b)=>(b.i>=familyStart)-(a.i>=familyStart)).map(({r,i})=>(category==='All'||category==='Mine'&&r.custom||category==='Saved'&&db.fav.includes(i)||(!/Tofu|Salmon|Tuna|Turkey/.test(r.name)&&(category==='Family'||category==='Meal prep'&&r.prep||category===r.group||category==='30g+ protein'&&r.m[1]>=30||category==='Under 300'&&r.m[0]<300)))&&[r.name,...r.items].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(query.toLowerCase().trim().normalize('NFD').replace(/[\u0300-\u036f]/g,''))?tile(i):'').join('')||'<p>No matches. Open a recipe and tap Save to keep it here.</p>'
+ $('#results').innerHTML=recipes.map((r,i)=>({r,i})).sort((a,b)=>(b.i>=familyStart)-(a.i>=familyStart)).map(({r,i})=>(category==='All'||category===r.section||category==='Drinks'&&r.section==='Coffee'||category==='Mine'&&r.custom||category==='Saved'&&db.fav.includes(i)||(!/Tofu|Salmon|Tuna|Turkey/.test(r.name)&&(category==='Family'||category==='Meal prep'&&r.prep||category===r.group||category==='30g+ protein'&&r.m[1]>=30||category==='Under 300'&&r.m[0]<300)))&&recipeMatches(r)?tile(i):'').join('')||'<p>No matches. Open a recipe and tap Save to keep it here.</p>'
 }
 function detail(i,n=1){
  const r=recipes[i],liked=db.fav.includes(i)
@@ -106,7 +106,7 @@ function goals(){
  main.innerHTML=`<h1>Daily goals</h1><form class=card><label>My focus<select name=mode>${modes.map(n=>`<option value="${n}" ${db.mode===n?'selected':''}>${n==='Build muscle'?'Build muscle / bulk':n}</option>`).join('')}</select></label><p class=sub>Choose a focus to fill in example targets for adults, based on 2,000 maintenance calories. These are editable examples, not personalized estimates. Adjust water for your activity and climate. Leave any target blank to skip it.</p><div class=pair><button type=button id=preset>Use defaults</button><button type=button id=revert>Undo changes</button></div>${fields(db.goals)}${hydration()}<button class=cta>Save goals</button></form>
  <button onclick="calendar()">Download daily water alerts · 9am, noon, 3pm, 6pm</button><p class=sub>Calendar alerts repeat independently of your water log. Remove them in Calendar.</p><h2>On this device</h2><p>Your diary, goals and favorites stay in this browser. Clearing site data can erase them. Export before switching devices or browsers. Keep your backup private.</p>
  <button onclick="backup()">Export backup</button><label>Restore a Macro & Cheese backup<input type=file accept=".json" onchange="restore(this.files[0])"></label>
- <button type=button class=cta onclick="shareApp()">Share Macro &amp; Cheese</button><p><a href="og-mighty-mac.jpg" target="_blank" rel="noopener">Open the share image</a></p><h2>App updates</h2><p>Version 10 · <a href="./update.html">Check for updates</a></p><h2>Install</h2><p>On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, use Install app in Chrome. Start logging in the installed app.</p>`
+ <button type=button class=cta onclick="shareApp()">Share Macro &amp; Cheese</button><p><a href="og-mighty-mac.jpg" target="_blank" rel="noopener">Open the share image</a></p><h2>App updates</h2><p>Version 11 · <a href="./update.html">Check for updates</a></p><h2>Install</h2><p>On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, use Install app in Chrome. Start logging in the installed app.</p>`
  const form=$('form'), focus=form.elements.mode
  function apply(){
   const values=presets[focus.value]||[]
@@ -128,7 +128,7 @@ async function restore(file){
  if(!file)return
  try{
  const b=JSON.parse(await file.text()),valid=v=>Number.isFinite(v)&&v>=0&&v<=99999
- validateExtras(b);if(!modes.includes(b.mode)||!Array.isArray(b.goals)||b.goals.length!==4||!b.goals.every(v=>v===null||valid(v))||!b.fav.every(i=>Number.isInteger(i)&&i>=0&&i<builtins+(b.mine?.length||0))||!b.log||b.log.constructor!==Object||!Object.entries(b.log).every(([d,rows])=>/^\d{4}-\d\d-\d\d$/.test(d)&&rows.every(r=>typeof r.name==='string'&&meals.includes(r.meal)&&valid(r.qty)&&r.m.length===4&&r.m.every(valid))))throw Error()
+ validateExtras(b);migrateFavorites(b);if(!modes.includes(b.mode)||!Array.isArray(b.goals)||b.goals.length!==4||!b.goals.every(v=>v===null||valid(v))||!b.fav.every(i=>Number.isInteger(i)&&i>=0&&i<builtins+(b.mine?.length||0))||!b.log||b.log.constructor!==Object||!Object.entries(b.log).every(([d,rows])=>/^\d{4}-\d\d-\d\d$/.test(d)&&rows.every(r=>typeof r.name==='string'&&meals.includes(r.meal)&&valid(r.qty)&&r.m.length===4&&r.m.every(valid))))throw Error()
  if(confirm('Replace this device’s diary, goals and saved recipes with the backup?')){let old=db;db=b;if(save()){initialize();go(0)}else db=old}
  }catch{alert('Unable to read this backup.')}
 }
@@ -142,7 +142,7 @@ if('serviceWorker' in navigator){
  const check=()=>{
   const channel=new MessageChannel()
   channel.port1.onmessage=e=>{
-   if(Number(e.data)>10){
+   if(Number(e.data)>11){
     if(modal.open)modal.addEventListener('close',()=>location.reload(),{once:true})
     else location.reload()
    }
@@ -150,7 +150,7 @@ if('serviceWorker' in navigator){
   sw.controller?.postMessage('build',[channel.port2])
  }
  sw.addEventListener('controllerchange',check)
- sw.register('./sw.js?build=10',{updateViaCache:'none'}).then(reg=>{
+ sw.register('./sw.js?build=11',{updateViaCache:'none'}).then(reg=>{
   check()
   document.addEventListener('visibilitychange',()=>{
    if(!document.hidden){check();reg.update().catch(()=>{})}
@@ -177,4 +177,10 @@ async function shareApp(){
  }catch(e){if(e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(url);toast('App link copied')}
  catch{prompt('Copy the app link',url)}
+}
+
+function recipeMatches(r){
+ const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-,]/g,' ')
+ const text=clean([r.name,r.section||'',...r.items].join(' '))
+ return clean(query).trim().split(/\s+/).every(word=>text.includes(word))
 }

@@ -4,7 +4,7 @@ const alternatives=[
  ['Rice','BrownRice','CauliflowerRice'],['Cheddar','RegularCheddar'],
  ['Mozzarella','WholeMozzarella'],['Greek','YogurtTwo','YogurtWhole'],
  ['Cottage','Cream','FullCottage'],['Alfredo','RegularAlfredo'],
- ['Pasta','Spaghetti','WheatPasta'],['BBQ','RegularBBQ']
+ ['Pasta','Spaghetti','WheatPasta'],['BBQ','RegularBBQ'],['Extra11','Extra12','Extra13','Extra14','Extra15'],['Extra16','Extra17'],['Extra21','Extra22','Extra23'],['Extra46','Extra47']
 ].map(group=>group.map(k=>Object.keys(foods).indexOf(k)))
 const variantArt=[41,41,41,41,41,41,0,1,7,13,13,10,11,26,26,27,44,40,19]
 const fmtAmount=x=>Number(x.toFixed(5))
@@ -51,14 +51,14 @@ function changePart(i,el,field){adjust(parts[i],el,field);calc()}
 let batchParts=[],batchSize=1,batchDirty=false
 function initBatch(r,n){
  batchDirty=false
- batchParts=r.items.map((item,i)=>({id:idFor(item),qty:r.custom?r.parts[i].qty/r.yield:1}))
+ batchParts=r.items.map((item,i)=>({id:idFor(item),qty:r.parts?r.parts[i].qty/(r.yield||1):1}))
  batchSize=1
  batch(n)
 }
 function batch(n){
  batchParts.forEach(p=>p.qty*=n/batchSize)
  batchSize=n
- $('#batch').innerHTML=counter(n,'batch')+'<small>Adjust amounts for the whole batch. Logging uses the updated values per serving.</small>'+batchParts.map((p,j)=>`<div class="row part">${ingredient(p.id)}${controls(p,'changeBatch('+j)}<button type=button class=plus aria-label="Log this ingredient" onclick="logPart(${j})">+</button></div>`).join('')+'<div id=batchTotal></div><button hidden id=saveVariation onclick="saveVariation()">Save as my recipe</button>'
+ $('#batch').innerHTML=counter(n,'batch')+'<small>Amounts and ingredient macros are for the entire batch. Tap × to remove an ingredient or + to log it separately.</small>'+batchParts.map((p,j)=>`<div class="part"><div class=row>${ingredient(p.id)}${controls(p,'changeBatch('+j)}<button type=button class=plus aria-label="Log this ingredient" onclick="logPart(${j})">+</button></div><div class=row><div class=contribution></div><button aria-label="Remove ingredient" onclick="removeBatch(${j})">×</button></div></div>`).join('')+'<details id=more ontoggle="if(this.open&&!this.querySelector(`.finder`))this.insertAdjacentHTML(`beforeend`,finder(`batch`))"><summary>＋ Add ingredient</summary></details><div id=batchTotal></div><button hidden id=saveVariation onclick="saveVariation()">Save as my recipe</button>'
  batchTotals()
 }
 function changeBatch(i,el,field){
@@ -72,8 +72,12 @@ function logPart(i){
 }
 function batchTotals(){
  const m=sum(batchParts.map(p=>({qty:p.qty,m:catalog[p.id].slice(1)})))
- const valid=batchParts.every(p=>p.qty>0)&&!$('#batch input:invalid')
+ const valid=batchParts.length>0&&batchParts.every(p=>p.qty>0)&&!$('#batch .part input:invalid')
  $('#perServing').textContent=macros(m.map(v=>v/batchSize))
+ document.querySelectorAll('.contribution').forEach((node,i)=>{
+  const p=batchParts[i]
+  node.innerHTML=chips(catalog[p.id].slice(1).map(v=>v*p.qty))
+ })
  $('#batchTotal').innerHTML='<small>Whole batch</small>'+chips(m)
  $('#saveVariation').hidden=!batchDirty
  $('#saveVariation').disabled=$('#logbtn').disabled=!valid
@@ -93,4 +97,17 @@ function saveVariation(){
  picture=r.photo||''
  if(picture)$('#preview').innerHTML='<img class=art alt="" src="'+esc(picture)+'">'
  partRows()
+}
+function removeBatch(i){
+ batchParts.splice(i,1)
+ batchDirty=true
+ batch(batchSize)
+}
+function appendBatch(id){
+ const p=batchParts.find(p=>p.id===id)
+ if(p)p.qty+=batchSize
+ else batchParts.push({id,qty:batchSize})
+ batchDirty=true
+ batch(batchSize)
+ $('#batchTotal').scrollIntoView({block:'nearest'})
 }

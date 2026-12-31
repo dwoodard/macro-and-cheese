@@ -120,7 +120,7 @@ function foodCategory(i){
  return 'Extras'
 }
 function finder(choose=false){
- return `<div class=finder><input type=search placeholder="Search ${catalog.length} foods and drinks" oninput="findFoods(this)"><div class=scroll>${['All','Recent','Coffee','Drinks','Breakfast','Protein','Snacks','Meals','Produce','Grains','Extras'].map(n=>`<button type=button class="${n==='All'?'active':''}" onclick="findFoods(this,true)">${n}</button>`).join('')}</div><small class=count>Nutrition estimates vary by brand. Coffee drinks with milk include the milk.</small><div class=matches>${foodList(choose)}</div></div>`
+ return `<div class=finder><input type=search placeholder="Search ${catalog.length-preparedIds.size} ingredients" oninput="findFoods(this)"><div class=scroll>${['All','Recent','Coffee','Drinks','Breakfast','Protein','Snacks','Produce','Grains','Extras'].map(n=>`<button type=button class="${n==='All'?'active':''}" onclick="findFoods(this,true)">${n}</button>`).join('')}</div><small class=count>Look for lattes and other prepared foods in Recipes. Packaged items use typical label values.</small>${choose?'':'<button type=button class=cta hidden id=toRecipes onclick="searchPrepared()">Search Recipes</button>'}<div class=matches>${foodList(choose)}</div></div>`
 }
 function findFoods(el,select=false){
  const box=el.closest('.finder'),list=box.querySelector('.matches')
@@ -136,6 +136,12 @@ function findFoods(el,select=false){
  const words=clean(box.querySelector('input').value.trim()).split(/\s+/)
  const category=box.querySelector('.active').textContent
  const recent=[...new Set(Object.keys(db.log).sort().reverse().flatMap(d=>db.log[d].slice().reverse().map(r=>idFor(r.name))).filter(i=>i>=0))]
+ const jump=box.querySelector('#toRecipes')
+ if(jump){
+  const matches=recipes.slice(previousRecipeCount,builtins).filter(r=>words.every(w=>clean(r.name+' '+r.section).includes(w)))
+  jump.hidden=!words[0]||!matches.length
+  jump.textContent='See '+matches.length+' matching recipe'+(matches.length===1?'':'s')+' →'
+ }
  let count=0
  for(const item of list.children){
   const i=+item.dataset.id
@@ -145,5 +151,14 @@ function findFoods(el,select=false){
   item.hidden=!(category==='All'||(category==='Recent'?rank>=0:foodCategory(i)===category))||!words.every(w=>text.includes(w))
   if(!item.hidden)count++
  }
- box.querySelector('.count').textContent=!count?(category==='Recent'?'Ingredients you log individually will appear here.':'No matches. Try a shorter search or use Quick add for label values.'):count+' results · Estimates vary by brand. '+(category==='Coffee'||words.includes('coffee')?'Lattes include milk. Add cream separately to black coffee.':'')
+ box.querySelector('.count').textContent=!count?(category==='Recent'?'Ingredients you log individually will appear here.':'No ingredient found. Try Recipes for prepared items or Quick add for a label.'):count+' results · Estimates vary by brand. '+(category==='Coffee'||words.includes('coffee')?'See Recipes → Coffee for lattes.':'')
+}
+
+function searchPrepared(){
+ query=$('#toRecipes').closest('.finder').querySelector('input').value.trim()
+ page=1
+ category='All'
+ modal.close()
+ render()
+ scrollTo(0,0)
 }

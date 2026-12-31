@@ -1,6 +1,12 @@
 const catalog=Object.values(foods)
 const builtins=recipes.length
+function migrateFavorites(data){
+ const old=data.builtinCount??previousRecipeCount
+ if(old!==builtins)data.fav=data.fav.map(i=>i<old?i:i+builtins-old)
+ data.builtinCount=builtins
+}
 function initialize(){
+ migrateFavorites(db)
  db.water??={}
  db.mine??=[]
  recipes.length=builtins
@@ -19,6 +25,7 @@ function ingredient(id){
  id=variantArt[id-57]??id;return art(id<36?0:1,id%36)}
 function photo(i){
  const r=recipes[i]
+ if(r.illustration!=null)return ingredient(r.illustration)
  if(r.custom)return r.photo?`<img class=art alt="" src="${esc(r.photo)}">`:ingredient(r.parts[0].id)
  if(i<80)return art(3+Math.floor(i/40),i%40)
  if(i<108)return art(1,21+(i-80)%14)
@@ -86,7 +93,8 @@ function instant(i,isFood=false,qty=1){
  toast('Added to '+target+' · '+day)
 }
 function foodList(choose=false){
- return catalog.map(([name,...m],i)=>`<article class=tile data-id=${i}><button class=food onclick="${choose?'addPart':'food'}(${i})">${ingredient(i)}<span class=grow><b>${name}</b>${chips(m)}</span></button><button class=plus aria-label="Add ${name}" onclick="${choose?'addPart('+i+')':'instant('+i+',true)'}">+</button></article>`).join('')
+ const add=choose==="batch"?"appendBatch":"addPart"
+ return catalog.map(([name,...m],i)=>preparedIds.has(i)?"":`<article class=tile data-id=${i}><button class=food onclick="${choose?add:'food'}(${i})">${ingredient(i)}<span class=grow><b>${name}</b>${chips(m)}</span></button><button class=plus aria-label="Add ${name}" onclick="${choose?add+'('+i+')':'instant('+i+',true)'}">+</button></article>`).join('')
 }
 function pantry(){
  pop('Ingredients',`<p>Tap + to log the listed amount. Tap the food to change its variety, quantity or unit.</p><select aria-label="Meal" onchange="meal=this.value">${meals.map(n=>`<option ${meal===n?'selected':''}>${n}</option>`).join('')}</select>${finder()}`)
