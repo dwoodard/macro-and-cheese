@@ -79,3 +79,54 @@ for(const p of ['Chicken','Turkey','Beef','Shrimp','Tuna']){
  add(p+' Cheddar Mac','Dinner',8,p+' Pasta Cheddar Milk','Heat milk and cooked elbows gently in a small saucepan. Turn off the heat, stir in cheddar a little at a time, then fold in warm chopped protein. Finish with paprika.')
  add(p+' Pizza Pasta','Lunch',6,p+' Pasta Marinara Mozzarella','Stir chopped protein, pasta and sauce together with oregano. Top with mozzarella and microwave in 30-second bursts until hot.')
 }
+
+// Keep original indices stable for links and favorites.
+Object.assign(foods,{
+Rotisserie:['4 oz skinless rotisserie chicken breast',190,33,0,6],
+Zucchini:['1 cup diced zucchini',21,1.5,4,0.4],
+Alfredo:['¼ cup light Alfredo sauce',60,2,5,3.5],
+Spaghetti:['¾ cup cooked spaghetti',165,6,32,1],
+Artichoke:['½ cup drained artichoke hearts in water',40,2,8,0],
+Carrots:['½ cup sliced carrots',26,0.6,6,0],
+Celery:['½ cup chopped celery',8,0.4,1.5,0],
+Pepper:['½ cup sliced bell peppers',20,0.6,5,0],
+Jalapeno:['1 jalapeño, minced',4,0,1,0],
+Onion:['¼ cup diced onion',16,0.4,4,0],
+Garlic:['1 garlic clove, minced',5,0,1,0],
+Stock:['1 cup low-sodium chicken broth',15,2,1,0],
+BeefStock:['1 cup low-sodium beef broth',15,2,1,0],
+Sausage:['3 oz cooked chicken sausage',150,14,3,9],
+Cream:['½ cup blended low-fat cottage cheese',90,13,5,2]
+})
+foods.Cottage[0]='1 cup blended low-fat cottage cheese'
+for(const r of recipes)r.items=r.items.map(s=>s.replace('cup low-fat cottage','cup blended low-fat cottage'))
+const familyStart=recipes.length
+function family(name,items,method,time=10,group='Dinner',prep=true){
+ add(name,group,time,items,method)
+ recipes.at(-1).prep=prep
+}
+family('Chicken & Broccoli Alfredo','Chicken Broccoli Pasta Alfredo','Warm the sauce with cracked pepper and a splash of pasta water. Fold in the hot elbows, broccoli and sliced chicken. Toss until coated.')
+family('Salsa Chicken Rice Bowls','Chicken Rice Salsa Pepper','Soften peppers in a covered skillet with a splash of water. Stir in shredded chicken, cumin and salsa. Serve hot over rice.')
+family('Chicken & Artichoke Soup','Chicken Artichoke Stock Cream','Simmer chopped artichokes and shredded chicken in broth with garlic powder and thyme. Remove from heat. Whisk a little hot broth into the blended cheese, then slowly stir it back in.',12)
+family('Beef & Zucchini Spaghetti','Beef Zucchini Spaghetti Marinara','Brown zucchini in a nonstick pan. Add beef, marinara and basil. Simmer until thick and toss with hot spaghetti.',15)
+family('Loaded Taco Potatoes','Beef Potato Salsa Cheddar','Split the warm potato. Simmer beef with salsa and chili powder. Spoon over the potato and top with cheddar. Broil until melted.')
+family('Garlic Shrimp Skillet','Shrimp Garlic Zucchini Rice','Sear zucchini in a hot nonstick skillet. Add garlic for the last 30 seconds. Stir in rice and shrimp, heating just through. Finish with chili flakes.',10,'Dinner',false)
+family('Steak & Potato Stew','Steak Potato Carrots BeefStock','Simmer thin carrot slices in broth with rosemary until tender. Mash half the potato into the broth to thicken. Add diced steak and remaining potato and heat through.',18)
+family('Sausage & Pepper Eggs','Sausage Whites Pepper Onion','Brown sliced sausage with the vegetables. Pour in egg whites and gently scramble until set.',10,'Breakfast')
+family('Jalapeño Egg Wrap','Egg Whites Jalapeno Wrap','Soften jalapeño in a nonstick skillet. Add whisked eggs and whites. Scramble until set and roll in the tortilla.',8,'Breakfast')
+family('Whipped Cottage Eggs','Egg Cream Spinach','Wilt spinach in a dry skillet. Whisk eggs with blended cottage cheese and black pepper. Cook gently, stirring until set.',8,'Breakfast',false)
+family('Cheddar Potato Hash','Potato Cheddar Whites Onion','Crisp diced potato and onion in a nonstick skillet. Stir in whites until set. Melt cheddar on top.',12,'Breakfast')
+family('Rotisserie Chicken Crunch','Rotisserie Celery Cucumber Cream','Season blended cottage cheese with dill and onion powder. Fold in diced chicken and celery. Pack cucumber separately and add just before eating.',5,'Lunch')
+family('Steak Fajita Wrap','Steak Pepper Onion Wrap','Char peppers and onion with cumin. Warm sliced steak with the vegetables. Pack the filling separately and roll just before serving.',10,'Lunch')
+family('Creamy Chicken & Broccoli Soup','Broccoli Stock Cream Chicken','Simmer broccoli in broth until very soft. Mash, add shredded chicken and heat through. Off heat stir in blended cheese and smoked paprika.',12,'Lunch')
+family('Sausage & Pepper Pasta','Sausage Pepper Spaghetti Marinara','Brown sausage coins and sliced peppers. Add marinara, simmer for 5 minutes, then toss with hot spaghetti.',15,'Lunch')
+family('Buffalo Chicken Celery Cups','Rotisserie Hot Cream Celery','Toss shredded chicken with buffalo sauce and blended cottage cheese. Spoon onto celery sticks using the same volume as chopped celery.',5,'Lunch',false)
+family('Shrimp Alfredo Spaghetti','Shrimp Alfredo Spaghetti Broccoli','Warm sauce with garlic powder. Toss with hot spaghetti and broccoli, then fold in shrimp until hot.',8,'Lunch',false)
+family('Chicken Tortilla Soup','Rotisserie Stock Salsa Wrap','Cut the tortilla into strips and crisp in a dry skillet. Simmer chicken, broth and salsa with cumin. Store strips separately and scatter on top at serving.',12,'Lunch')
+family('Jalapeño Chicken Melt','Chicken Cream Jalapeno Cheddar','Mix chopped chicken with blended cottage cheese and jalapeño. Top with cheddar and broil in an oven-safe dish until bubbling.',10,'Lunch')
+family('Garlic Artichoke Dip','Cream Artichoke Garlic Mozzarella','Chop artichokes. Mix with garlic and blended cottage cheese. Sprinkle with mozzarella and broil in an oven-safe dish until golden.',8,'Snack')
+family('Cucumber Ranch Bites','Cucumber Cream Rotisserie','Slice cucumber into rounds. Mix minced chicken with blended cottage cheese and dried dill. Spoon onto cucumber just before eating.',5,'Snack',false)
+family('Carrots & Whipped Ranch','Carrots Cottage','Whip the blended cheese with garlic powder, dried parsley and black pepper. Pack separately from carrot sticks.',3,'Snack')
+family('Beef & Celery Soup','Beef Celery Carrots BeefStock','Simmer vegetables with broth, thyme and black pepper until tender. Add cooked beef and heat through.',18)
+family('Chicken Alfredo Zucchini Boats','Chicken Zucchini Alfredo Mozzarella','Use the equivalent volume of halved zucchini. Scoop out the centers, chop and mix with chicken and sauce. Fill the boats, top with mozzarella and bake at 400°F until tender.',25)
+family('Pepper Jack–Style Egg Bowl','Whites Cheddar Jalapeno Pepper','Sauté both peppers with a splash of water until tender. Add whites and stir until set. Fold in cheddar.',9,'Breakfast')
