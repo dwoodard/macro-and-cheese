@@ -7,10 +7,16 @@ function initialize(){
  db.mine.forEach(x=>recipes.push({...x,custom:true,items:x.parts.map(p=>catalog[p.id][0]),m:sum(x.parts.map(p=>({qty:p.qty,m:catalog[p.id].slice(1)}))).map(v=>v/x.yield)}))
 }
 function art(sheet,pos){
- const w=sheet<3?6:5,h=sheet<3?6:8
+ const w=sheet!==3&&sheet!==4?6:5,h=sheet!==3&&sheet!==4?6:8
  return `<span aria-hidden="true" class="art s${sheet}" style="background-size:${w*100}% ${h*100}%;background-position:${pos%w*100/(w-1)}% ${Math.floor(pos/w)*100/(h-1)}%"></span>`
 }
-function ingredient(id){id=variantArt[id-57]??id;return art(id<36?0:1,id%36)}
+function ingredient(id){
+ if(id>=extraStart){
+  const pic=extras[id-extraStart].pic
+  if(pic>=0)return art(5+Math.floor(pic/36),pic%36)
+  id=-pic
+ }
+ id=variantArt[id-57]??id;return art(id<36?0:1,id%36)}
 function photo(i){
  const r=recipes[i]
  if(r.custom)return r.photo?`<img class=art alt="" src="${esc(r.photo)}">`:ingredient(r.parts[0].id)
@@ -80,18 +86,17 @@ function instant(i,isFood=false,qty=1){
  toast('Added to '+target+' · '+day)
 }
 function foodList(choose=false){
- return catalog.map(([name,...m],i)=>`<article class=tile><button class=food onclick="${choose?'addPart':'food'}(${i})">${ingredient(i)}<span class=grow><b>${name}</b>${chips(m)}</span></button><button class=plus aria-label="Add ${name}" onclick="${choose?'addPart('+i+')':'instant('+i+',true)'}">+</button></article>`).join('')
+ return catalog.map(([name,...m],i)=>`<article class=tile data-id=${i}><button class=food onclick="${choose?'addPart':'food'}(${i})">${ingredient(i)}<span class=grow><b>${name}</b>${chips(m)}</span></button><button class=plus aria-label="Add ${name}" onclick="${choose?'addPart('+i+')':'instant('+i+',true)'}">+</button></article>`).join('')
 }
-function filterList(el){for(const item of el.nextElementSibling.children)item.hidden=!item.textContent.toLowerCase().includes(el.value.toLowerCase().trim())}
 function pantry(){
- pop('Ingredients',`<p>Tap + to log the listed amount. Tap the food to change its variety, quantity or unit.</p><select aria-label="Meal" onchange="meal=this.value">${meals.map(n=>`<option ${meal===n?'selected':''}>${n}</option>`).join('')}</select><input type=search placeholder="Find an ingredient" oninput="filterList(this)"><div>${foodList()}</div>`)
+ pop('Ingredients',`<p>Tap + to log the listed amount. Tap the food to change its variety, quantity or unit.</p><select aria-label="Meal" onchange="meal=this.value">${meals.map(n=>`<option ${meal===n?'selected':''}>${n}</option>`).join('')}</select>${finder()}`)
  meal=$('dialog select').value
 }
 function drink(delta){db.water[day]=Math.max(0,(db.water[day]||0)+delta);save();diary()}
 let parts=[],picture=''
 function builder(){
  parts=[];picture=''
- pop('My recipe',`<form id=build><label class=upload>Take or choose a photo<input type=file accept="image/*" onchange="attach(this)"></label><div id=preview></div><label>Recipe name<input name=title maxlength=70 required></label><div class=pair><label>Meal<select name=group>${meals.map(n=>'<option>'+n+'</option>').join('')}</select></label><label>Batch servings<input name=count type=number required min=1 max=100 value=1 oninput="calc()"></label></div><label>Instructions (optional)<textarea name=notes maxlength=2000></textarea></label><div id=parts></div><div id=estimate></div><button class=cta id=create>Save recipe</button></form><h3>Add ingredients</h3><small>Enter the amount used in the entire recipe. Choose a different variety or unit as needed.</small><input type=search placeholder="Find ingredients" oninput="filterList(this)"><div>${foodList(true)}</div>`)
+ pop('My recipe',`<form id=build><label class=upload>Take or choose a photo<input type=file accept="image/*" onchange="attach(this)"></label><div id=preview></div><label>Recipe name<input name=title maxlength=70 required></label><div class=pair><label>Meal<select name=group>${meals.map(n=>'<option>'+n+'</option>').join('')}</select></label><label>Batch servings<input name=count type=number required min=1 max=100 value=1 oninput="calc()"></label></div><label>Instructions (optional)<textarea name=notes maxlength=2000></textarea></label><div id=parts></div><div id=estimate></div><button class=cta id=create>Save recipe</button></form><h3>Add ingredients</h3><small>Enter the amount used in the entire recipe. Choose a different variety or unit as needed.</small>${finder(true)}`)
  $('#build').onsubmit=e=>{
   e.preventDefault()
   const f=new FormData(e.target),name=f.get('title').trim()

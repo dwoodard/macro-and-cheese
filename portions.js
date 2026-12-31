@@ -10,10 +10,10 @@ const variantArt=[41,41,41,41,41,41,0,1,7,13,13,10,11,26,26,27,44,40,19]
 const fmtAmount=x=>Number(x.toFixed(5))
 function info(id){
  const raw=catalog[id][0]
- const [,amount,unit,label]=raw.match(/^([¼½¾]|\d+) (?:(oz|cups?|tbsp) )?(.+)$/)
+ const [,amount,unit,label]=raw.match(/^([¼½¾]|\d+) (?:(fl oz|oz|cups?|tbsp|tsp) )?(.+)$/)
  const base=({'¼':.25,'½':.5,'¾':.75})[amount]||Number(amount)
  const group=alternatives.find(a=>a.includes(id))||[id]
- const units=unit==='oz'?{oz:1,g:28.349523125,lb:1/16}:unit==='tbsp'?{tbsp:1,tsp:3,cup:1/16}:unit?{cup:1,'fl oz':8,tbsp:16,tsp:48}:{count:1}
+ const units=unit==='fl oz'?{'fl oz':1,mL:29.5735295625,cup:1/8}:unit==='tsp'?{tsp:1,tbsp:1/3}:unit==='oz'?{oz:1,g:28.349523125,lb:1/16}:unit==='tbsp'?{tbsp:1,tsp:3,cup:1/16,mL:14.78676478125}:unit?{cup:1,'fl oz':8,tbsp:16,tsp:48,mL:236.5882365}:{count:1}
  return {base,label,group,units}
 }
 function amountName(row){
