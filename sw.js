@@ -1,6 +1,6 @@
-const build='7'
+const build='8'
 const version='macro-and-cheese-v'+build
-const files=['index.html','foods.js','plan.js','app.js','ui.js','style.css','food0.webp','food1.webp','food2.webp','food3.webp','food4.webp','app.webmanifest','mac-192.png','mac-512.png']
+const files=['index.html','share.html','og-mighty-mac.jpg','foods.js','plan.js','app.js','ui.js','style.css','food0.webp','food1.webp','food2.webp','food3.webp','food4.webp','app.webmanifest','mac-192.png','mac-512.png']
 const base=self.registration.scope
 self.oninstall=e=>e.waitUntil((async()=>{
  const cache=await caches.open(version)
