@@ -1,1 +1,22 @@
-{"name":"Macro & Cheese","short_name":"Macro & Cheese","start_url":"./","scope":"./","display":"standalone","theme_color":"#f5f6fa","background_color":"#f5f6fa","icons":[{"src":"mac-192.png","sizes":"192x192","type":"image/png"},{"src":"mac-512.png","sizes":"512x512","type":"image/png"}]}
+{
+  "name": "Macro & Cheese",
+  "short_name": "Macro & Cheese",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#f5f6fa",
+  "background_color": "#f5f6fa",
+  "icons": [
+    {
+      "src": "mac-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "mac-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "description": "Explore 150+ easy recipes, plan meals, and track calories, macros, and water for free. No sign-up required. Your diary stays on your device."
+}
