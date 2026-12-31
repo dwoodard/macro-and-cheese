@@ -4,10 +4,6 @@ let people=1
 function counter(n,action){
  return `<div class="row counter"><b>Servings to make</b><button aria-label="Fewer servings" ${n<=1?'disabled':''} onclick="${action}(${n-1})">−</button><strong>${n}</strong><button aria-label="More servings" ${n>=24?'disabled':''} onclick="${action}(${n+1})">＋</button></div>`
 }
-function batch(n){
- const r=recipes[modal.dataset.recipe]
- $('#batch').innerHTML=counter(n,'batch')+'<ul>'+r.items.map((item,j)=>'<li>'+ingredient(idFor(item))+'<span class=grow>'+(r.custom?round(n*r.parts[j].qty/r.yield)+' × '+item:measure(item,n))+'</span><button aria-label="Log displayed amount" onclick="instant('+idFor(item)+',true,'+(r.custom?n*r.parts[j].qty/r.yield:n)+')">+</button></li>').join('')+'</ul><small>Whole batch · '+macros(r.m.map(v=>v*n))+'</small>'
-}
 function setPeople(n){people=n;week()}
 function week(){
  const oz=n=>n*people+' oz'

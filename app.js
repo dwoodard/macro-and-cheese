@@ -29,8 +29,8 @@ function shift(n){let d=new Date(day+'T12:00');d.setDate(d.getDate()+n);day=d.to
 function pick(j){
  meal=meals[j]
  let recent=[...new Map(Object.values(db.log).flat().map(r=>[r.name,r])).values()].reverse().slice(0,6)
- pop('Add to '+meal.toLowerCase(),`<button class=cta onclick="modal.close();go(1);meal=meals[${j}];category=meal;browse()">Choose recipe</button><button class=cta onclick="pantry()">Common foods</button><button class=cta onclick="quick()">Enter nutrition label</button>${recent.length?'<h3>Log again</h3>':''}`+recent.map((r,i)=>`<button class=card style="width:100%" id=r${i}>${esc(r.name)} · ${r.m[0]} kcal</button>`).join(''))
- recent.forEach((r,i)=>$('#r'+i).onclick=()=>portion({...r,meal,qty:1}))
+ pop('Add to '+meal.toLowerCase(),`<button class=cta onclick="modal.close();go(1);meal=meals[${j}];category=meal;browse()">Choose recipe</button><button class=cta onclick="pantry()">Common foods</button><button class=cta onclick="quick()">Enter nutrition label</button>${recent.length?'<h3>Log again</h3>':''}`+recent.map((r,i)=>`<button class=card style="width:100%" id=r${i}>${amountName(r)} · ${round(r.m[0]*r.qty)} kcal</button>`).join(''))
+ recent.forEach((r,i)=>$('#r'+i).onclick=()=>portion({...r,meal}))
 }
 function food(i){let [name,...m]=Object.values(foods)[i];portion({name,m,meal,qty:1})}
 function browse(){
@@ -44,11 +44,11 @@ function detail(i,n=1){
  const r=recipes[i],liked=db.fav.includes(i)
  if(!r)return
  pop(r.name,`<div class=cover>${photo(i)}</div><small>${r.custom?"Homemade · makes "+r.yield:r.time+" min with prepared ingredients"} · per serving</small>
- <p><b>${macros(r.m)}</b></p><div class=row><button id=fav>${liked?'♥ Saved':'♡ Save'}</button><button onclick="share(${i})">Share recipe</button></div>
+ <p><b id=perServing>${macros(r.m)}</b></p><div class=row><button id=fav>${liked?'♥ Saved':'♡ Save'}</button><button id=shareRecipe onclick="share(${i})">Share recipe</button></div>
  <div id=batch></div><p>${esc(r.method)}</p>${r.prep?'<details><summary>Meal prep & storage</summary>'+storageTip+'</details>':''}<small>Nutrition estimates vary by brand. Use Quick add for exact label values.</small><button class=cta id=logbtn>Log serving · ${day}</button>`)
- modal.dataset.recipe=i;batch(n);if(r.custom)$("#fav").nextElementSibling.textContent="Share without photo"
+ modal.dataset.recipe=i;initBatch(r,n);if(r.custom)$("#fav").nextElementSibling.textContent="Share without photo"
  $('#fav').onclick=()=>{db.fav=liked?db.fav.filter(x=>x!==i):[...db.fav,i];save();render();detail(i,+$("#batch strong").textContent)}
- $('#logbtn').onclick=()=>portion({name:r.name,m:r.m,qty:1,meal:meal||r.group})
+ $('#logbtn').onclick=()=>portion({name:r.name,m:batchTotals(),qty:1,meal:meal||r.group})
 }
 async function share(i){
  const r=recipes[i]
@@ -85,12 +85,15 @@ function quick(){
 }
 function edit(i){portion(log()[i],i)}
 function portion(r,i=-1){
- pop(r.name,`<form>${page===4?'<label>Diary date<input name=logdate required type=date value="'+day+'"></label>':''}<label>Meal<select name=meal>${meals.map(n=>`<option ${r.meal===n?'selected':''}>${n}</option>`).join('')}</select></label><label>Servings<input type=number step=any required min=.01 max=1000 inputmode=decimal name=qty value="${r.qty}"></label><p id=total></p><button class=cta>${i<0?'Add':'Update'} · ${day}</button></form>${i>=0?'<button id=remove style="margin-top:12px">Remove entry</button>':''}`)
+ const id=idFor(r.name)
+ single=id>=0?{id,qty:r.qty,unit:r.unit}:null
+ pop(single?'Ingredient amount':r.name,`<form>${page===4?'<label>Diary date<input name=logdate required type=date value="'+day+'"></label>':''}<label>Meal<select name=meal>${meals.map(n=>`<option ${r.meal===n?'selected':''}>${n}</option>`).join('')}</select></label>${single?controls(single,'adjustSingle(null'):`<label>Servings<input type=number step=any required min=.01 max=1000 inputmode=decimal name=qty value="${r.qty}"></label>`}<p id=total></p><button class=cta>${i<0?'Add':'Update'} · ${day}</button></form>${i>=0?'<button id=remove style="margin-top:12px">Remove entry</button>':''}`)
  let form=$('dialog form')
- form.oninput=()=>$('#total').textContent=macros(r.m.map(x=>x*Number(form.qty.value)))
- form.oninput()
+ if(single)$('#total').textContent=macros(sum([r]))
+ else form.oninput=()=>$('#total').textContent=macros(r.m.map(x=>x*Number(form.qty.value)))
+ if(!single)form.oninput()
  function finish(){if(save()){modal.close();go(0)}}
- form.onsubmit=e=>{e.preventDefault();if(form.logdate)day=form.logdate.value;let rows=db.log[day]??=[];rows[i<0?rows.length:i]={...r,qty:Number(form.qty.value),meal:form.meal.value};finish()}
+ form.onsubmit=e=>{e.preventDefault();if(form.logdate)day=form.logdate.value;let rows=db.log[day]??=[];rows[i<0?rows.length:i]=single?{name:catalog[single.id][0],m:catalog[single.id].slice(1),qty:single.qty,unit:single.unit,meal:form.meal.value}:{...r,qty:Number(form.qty.value),meal:form.meal.value};finish()}
  if(i>=0)$('#remove').onclick=()=>{if(confirm('Remove this entry?')){log().splice(i,1);finish()}}
 }
 const modes=['Track only','Weight loss','Maintain','Build muscle']
@@ -103,7 +106,7 @@ function goals(){
  main.innerHTML=`<h1>Daily goals</h1><form class=card><label>My focus<select name=mode>${modes.map(n=>`<option value="${n}" ${db.mode===n?'selected':''}>${n==='Build muscle'?'Build muscle / bulk':n}</option>`).join('')}</select></label><p class=sub>Choose a focus to fill in example targets for adults, based on 2,000 maintenance calories. These are editable examples, not personalized estimates. Adjust water for your activity and climate. Leave any target blank to skip it.</p><div class=pair><button type=button id=preset>Use defaults</button><button type=button id=revert>Undo changes</button></div>${fields(db.goals)}${hydration()}<button class=cta>Save goals</button></form>
  <button onclick="calendar()">Download daily water alerts · 9am, noon, 3pm, 6pm</button><p class=sub>Calendar alerts repeat independently of your water log. Remove them in Calendar.</p><h2>On this device</h2><p>Your diary, goals and favorites stay in this browser. Clearing site data can erase them. Export before switching devices or browsers. Keep your backup private.</p>
  <button onclick="backup()">Export backup</button><label>Restore a Macro & Cheese backup<input type=file accept=".json" onchange="restore(this.files[0])"></label>
- <button type=button class=cta onclick="shareApp()">Share Macro &amp; Cheese</button><p><a href="og-mighty-mac.jpg" target="_blank" rel="noopener">Open the share image</a></p><h2>App updates</h2><p>Version 8 · <a href="./update.html">Check for updates</a></p><h2>Install</h2><p>On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, use Install app in Chrome. Start logging in the installed app.</p>`
+ <button type=button class=cta onclick="shareApp()">Share Macro &amp; Cheese</button><p><a href="og-mighty-mac.jpg" target="_blank" rel="noopener">Open the share image</a></p><h2>App updates</h2><p>Version 9 · <a href="./update.html">Check for updates</a></p><h2>Install</h2><p>On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, use Install app in Chrome. Start logging in the installed app.</p>`
  const form=$('form'), focus=form.elements.mode
  function apply(){
   const values=presets[focus.value]||[]
@@ -139,7 +142,7 @@ if('serviceWorker' in navigator){
  const check=()=>{
   const channel=new MessageChannel()
   channel.port1.onmessage=e=>{
-   if(Number(e.data)>8){
+   if(Number(e.data)>9){
     if(modal.open)modal.addEventListener('close',()=>location.reload(),{once:true})
     else location.reload()
    }
@@ -147,7 +150,7 @@ if('serviceWorker' in navigator){
   sw.controller?.postMessage('build',[channel.port2])
  }
  sw.addEventListener('controllerchange',check)
- sw.register('./sw.js?build=8',{updateViaCache:'none'}).then(reg=>{
+ sw.register('./sw.js?build=9',{updateViaCache:'none'}).then(reg=>{
   check()
   document.addEventListener('visibilitychange',()=>{
    if(!document.hidden){check();reg.update().catch(()=>{})}

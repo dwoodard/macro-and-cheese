@@ -1,0 +1,96 @@
+const alternatives=[
+ ['Milk','MilkOne','MilkTwo','MilkWhole','AlmondMilk','SoyMilk','OatMilk'],
+ ['Chicken','Thigh','Rotisserie'],['Beef','GroundBeef','GroundTurkey'],
+ ['Rice','BrownRice','CauliflowerRice'],['Cheddar','RegularCheddar'],
+ ['Mozzarella','WholeMozzarella'],['Greek','YogurtTwo','YogurtWhole'],
+ ['Cottage','Cream','FullCottage'],['Alfredo','RegularAlfredo'],
+ ['Pasta','Spaghetti','WheatPasta'],['BBQ','RegularBBQ']
+].map(group=>group.map(k=>Object.keys(foods).indexOf(k)))
+const variantArt=[41,41,41,41,41,41,0,1,7,13,13,10,11,26,26,27,44,40,19]
+const fmtAmount=x=>Number(x.toFixed(5))
+function info(id){
+ const raw=catalog[id][0]
+ const [,amount,unit,label]=raw.match(/^([¼½¾]|\d+) (?:(oz|cups?|tbsp) )?(.+)$/)
+ const base=({'¼':.25,'½':.5,'¾':.75})[amount]||Number(amount)
+ const group=alternatives.find(a=>a.includes(id))||[id]
+ const units=unit==='oz'?{oz:1,g:28.349523125,lb:1/16}:unit==='tbsp'?{tbsp:1,tsp:3,cup:1/16}:unit?{cup:1,'fl oz':8,tbsp:16,tsp:48}:{count:1}
+ return {base,label,group,units}
+}
+function amountName(row){
+ const id=idFor(row.name)
+ if(id<0)return esc(row.name)+' × '+row.qty
+ const {base,label,units}=info(id)
+ const u=Object.hasOwn(units,row.unit)?row.unit:Object.keys(units)[0]
+ const value=fmtAmount(row.qty*base*units[u])
+ return value+' '+(u==='count'?'':u+' ')+label
+}
+function controls(p,fn){
+ const {base,label,group,units}=info(p.id)
+ const u=Object.hasOwn(units,p.unit)?p.unit:Object.keys(units)[0]
+ const name=group.length===1?'<b>'+label+'</b>':`<select aria-label="Ingredient option" onchange="${fn},this,'id')">${group.map(k=>`<option value="${k}" ${k===p.id?'selected':''}>${info(k).label}</option>`).join('')}</select>`
+ return `<div class=amount>${name}<div class=row><input type=number required aria-label="Amount" name=qty step=any min=.00001 max=100000 inputmode=decimal value="${fmtAmount(p.qty*base*units[u])}" oninput="${fn},this,'qty')"><select aria-label="Unit" onchange="${fn},this,'unit')">${Object.keys(units).map(x=>`<option ${x===u?'selected':''}>${x}</option>`).join('')}</select></div></div>`
+}
+function adjust(p,el,field){
+ const {base,units}=info(p.id)
+ if(field==='id'){
+  p.id=Number(el.value)
+  p.qty*=base/info(p.id).base
+ }else if(field==='unit')p.unit=el.value
+ else p.qty=Number(el.value)/(base*(units[p.unit]||1))
+ if(field!=='qty'){
+  const spec=info(p.id)
+  el.closest('.amount').querySelector('input').value=fmtAmount(p.qty*spec.base*(spec.units[p.unit]||1))
+ }
+}
+let single
+function adjustSingle(_,el,field){
+ adjust(single,el,field)
+ $('#total').textContent=macros(catalog[single.id].slice(1).map(x=>x*single.qty))
+}
+function changePart(i,el,field){adjust(parts[i],el,field);calc()}
+let batchParts=[],batchSize=1,batchDirty=false
+function initBatch(r,n){
+ batchDirty=false
+ batchParts=r.items.map((item,i)=>({id:idFor(item),qty:r.custom?r.parts[i].qty/r.yield:1}))
+ batchSize=1
+ batch(n)
+}
+function batch(n){
+ batchParts.forEach(p=>p.qty*=n/batchSize)
+ batchSize=n
+ $('#batch').innerHTML=counter(n,'batch')+'<small>Adjust amounts for the whole batch. Logging uses the updated values per serving.</small>'+batchParts.map((p,j)=>`<div class="row part">${ingredient(p.id)}${controls(p,'changeBatch('+j)}<button type=button class=plus aria-label="Log this ingredient" onclick="logPart(${j})">+</button></div>`).join('')+'<div id=batchTotal></div><button hidden id=saveVariation onclick="saveVariation()">Save as my recipe</button>'
+ batchTotals()
+}
+function changeBatch(i,el,field){
+ adjust(batchParts[i],el,field)
+ if(field!=='unit')batchDirty=true
+ batchTotals()
+}
+function logPart(i){
+ const p=batchParts[i]
+ if(p.qty>0)instant(p.id,true,p.qty)
+}
+function batchTotals(){
+ const m=sum(batchParts.map(p=>({qty:p.qty,m:catalog[p.id].slice(1)})))
+ const valid=batchParts.every(p=>p.qty>0)&&!$('#batch input:invalid')
+ $('#perServing').textContent=macros(m.map(v=>v/batchSize))
+ $('#batchTotal').innerHTML='<small>Whole batch</small>'+chips(m)
+ $('#saveVariation').hidden=!batchDirty
+ $('#saveVariation').disabled=$('#logbtn').disabled=!valid
+ $('#fav').hidden=batchDirty
+ $('#shareRecipe').hidden=batchDirty
+ return m.map(v=>v/batchSize)
+}
+function saveVariation(){
+ const r=recipes[modal.dataset.recipe]
+ builder()
+ parts=batchParts.map(p=>({...p}))
+ const form=$('#build')
+ form.elements.title.value=(r.name+' (my version)').slice(0,70)
+ form.elements.group.value=r.group
+ form.elements.count.value=batchSize
+ form.elements.notes.value=r.method
+ picture=r.photo||''
+ if(picture)$('#preview').innerHTML='<img class=art alt="" src="'+esc(picture)+'">'
+ partRows()
+}

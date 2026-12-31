@@ -130,3 +130,27 @@ family('Carrots & Whipped Ranch','Carrots Cottage','Whip the blended cheese with
 family('Beef & Celery Soup','Beef Celery Carrots BeefStock','Simmer vegetables with broth, thyme and black pepper until tender. Add cooked beef and heat through.',18)
 family('Chicken Alfredo Zucchini Boats','Chicken Zucchini Alfredo Mozzarella','Use the equivalent volume of halved zucchini. Scoop out the centers, chop and mix with chicken and sauce. Fill the boats, top with mozzarella and bake at 400°F until tender.',25)
 family('Pepper Jack–Style Egg Bowl','Whites Cheddar Jalapeno Pepper','Sauté both peppers with a splash of water until tender. Add whites and stir until set. Fold in cheddar.',9,'Breakfast')
+
+// Append only. Saved recipes refer to positions in this catalog.
+// Estimates per listed portion. Keep milk quantities comparable with the original ¼ cup.
+Object.assign(foods,{
+ MilkOne:['¼ cup 1% milk',25.5,2.05,3.05,.6],
+ MilkTwo:['¼ cup 2% milk',30.5,2,3,1.2],
+ MilkWhole:['¼ cup whole milk',37.25,1.93,2.93,1.98],
+ AlmondMilk:['¼ cup unsweetened almond milk',7.5,.25,.25,.625],
+ SoyMilk:['¼ cup unsweetened soy milk',20,1.75,1,1],
+ OatMilk:['¼ cup original oat milk',30,.75,4,1.25],
+ Thigh:['4 oz cooked skinless chicken thigh',203,28,0,9],
+ GroundTurkey:['4 oz cooked lean ground turkey',203,31,0,8],
+ GroundBeef:['4 oz cooked 90% lean ground beef',245,30,0,13],
+ BrownRice:['½ cup cooked brown rice',108,2.5,22.5,.9],
+ CauliflowerRice:['½ cup cooked cauliflower rice',14,1,2.5,.3],
+ RegularCheddar:['¼ cup shredded cheddar',114,7,1,9.4],
+ WholeMozzarella:['¼ cup whole-milk mozzarella',85,6.3,.6,6.3],
+ YogurtTwo:['1 cup plain 2% Greek yogurt',175,23,9,5],
+ YogurtWhole:['1 cup plain whole-milk Greek yogurt',220,21,9,12],
+ FullCottage:['1 cup blended 4% cottage cheese',220,25,9,10],
+ RegularAlfredo:['¼ cup classic Alfredo sauce',100,2,3,9],
+ WheatPasta:['¾ cup cooked whole-wheat pasta',131,5.6,28,.6],
+ RegularBBQ:['2 tbsp original barbecue sauce',60,0,15,0]
+})

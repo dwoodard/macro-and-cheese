@@ -10,7 +10,7 @@ function art(sheet,pos){
  const w=sheet<3?6:5,h=sheet<3?6:8
  return `<span aria-hidden="true" class="art s${sheet}" style="background-size:${w*100}% ${h*100}%;background-position:${pos%w*100/(w-1)}% ${Math.floor(pos/w)*100/(h-1)}%"></span>`
 }
-function ingredient(id){return art(id<36?0:1,id%36)}
+function ingredient(id){id=variantArt[id-57]??id;return art(id<36?0:1,id%36)}
 function photo(i){
  const r=recipes[i]
  if(r.custom)return r.photo?`<img class=art alt="" src="${esc(r.photo)}">`:ingredient(r.parts[0].id)
@@ -48,7 +48,7 @@ function diary(){
  <div class=rail>${suggestions()}</div>
  <div class=row><h2>Food diary</h2><button onclick="go(1)">Recipes ›</button></div>
  ${meals.map((n,j)=>{let group=rows.filter(r=>r.meal===n)
- return `<section class=card><div class=row><div><b>${n}</b>${group.length?chips(sum(group)):'<small>0 kcal</small>'}</div><button class=plus aria-label="Add to ${n}" onclick="pick(${j})">+</button></div>${group.map(r=>`<div class="row entry">${rowImage(r)}<div class=grow>${esc(r.name)} × ${r.qty}<small>${macros(sum([r]))}</small></div><button onclick="edit(${rows.indexOf(r)})">Edit</button></div>`).join('')}</section>`}).join('')}
+ return `<section class=card><div class=row><div><b>${n}</b>${group.length?chips(sum(group)):'<small>0 kcal</small>'}</div><button class=plus aria-label="Add to ${n}" onclick="pick(${j})">+</button></div>${group.map(r=>`<div class="row entry">${rowImage(r)}<div class=grow>${amountName(r)}<small>${macros(sum([r]))}</small></div><button onclick="edit(${rows.indexOf(r)})">Edit</button></div>`).join('')}</section>`}).join('')}
  `
 }
 function suggestions(){
@@ -84,14 +84,14 @@ function foodList(choose=false){
 }
 function filterList(el){for(const item of el.nextElementSibling.children)item.hidden=!item.textContent.toLowerCase().includes(el.value.toLowerCase().trim())}
 function pantry(){
- pop('Ingredients',`<p>Tap + for one portion or the name to adjust it.</p><select aria-label="Meal" onchange="meal=this.value">${meals.map(n=>`<option ${meal===n?'selected':''}>${n}</option>`).join('')}</select><input type=search placeholder="Find an ingredient" oninput="filterList(this)"><div>${foodList()}</div>`)
+ pop('Ingredients',`<p>Tap + to log the listed amount. Tap the food to change its variety, quantity or unit.</p><select aria-label="Meal" onchange="meal=this.value">${meals.map(n=>`<option ${meal===n?'selected':''}>${n}</option>`).join('')}</select><input type=search placeholder="Find an ingredient" oninput="filterList(this)"><div>${foodList()}</div>`)
  meal=$('dialog select').value
 }
 function drink(delta){db.water[day]=Math.max(0,(db.water[day]||0)+delta);save();diary()}
 let parts=[],picture=''
 function builder(){
  parts=[];picture=''
- pop('My recipe',`<form id=build><label class=upload>Take or choose a photo<input type=file accept="image/*" onchange="attach(this)"></label><div id=preview></div><label>Recipe name<input name=title maxlength=70 required></label><div class=pair><label>Meal<select name=group>${meals.map(n=>'<option>'+n+'</option>').join('')}</select></label><label>Batch servings<input name=count type=number required min=1 max=100 value=1 oninput="calc()"></label></div><label>Instructions (optional)<textarea name=notes maxlength=2000></textarea></label><div id=parts></div><div id=estimate></div><button class=cta id=create>Save recipe</button></form><h3>Add ingredients</h3><small>Use multiples of the portion shown. For 2 oz of a 4 oz portion, enter 0.5.</small><input type=search placeholder="Find ingredients" oninput="filterList(this)"><div>${foodList(true)}</div>`)
+ pop('My recipe',`<form id=build><label class=upload>Take or choose a photo<input type=file accept="image/*" onchange="attach(this)"></label><div id=preview></div><label>Recipe name<input name=title maxlength=70 required></label><div class=pair><label>Meal<select name=group>${meals.map(n=>'<option>'+n+'</option>').join('')}</select></label><label>Batch servings<input name=count type=number required min=1 max=100 value=1 oninput="calc()"></label></div><label>Instructions (optional)<textarea name=notes maxlength=2000></textarea></label><div id=parts></div><div id=estimate></div><button class=cta id=create>Save recipe</button></form><h3>Add ingredients</h3><small>Enter the amount used in the entire recipe. Choose a different variety or unit as needed.</small><input type=search placeholder="Find ingredients" oninput="filterList(this)"><div>${foodList(true)}</div>`)
  $('#build').onsubmit=e=>{
   e.preventDefault()
   const f=new FormData(e.target),name=f.get('title').trim()
@@ -127,7 +127,7 @@ function addPart(id){
  partRows();$('#parts').scrollIntoView({block:'nearest'})
 }
 function partRows(){
- $('#parts').innerHTML=parts.map(({id,qty},i)=>`<div class="row part">${ingredient(id)}<small class=grow>${catalog[id][0]} ×</small><input aria-label="Portions" type=number min=.01 max=1000 step=any inputmode=decimal required value="${qty}" oninput="parts[${i}].qty=+this.value;calc()"><button type=button onclick="parts.splice(${i},1);partRows()">×</button></div>`).join('')
+ $('#parts').innerHTML=parts.map(({id,qty},i)=>`<div class="row part">${ingredient(id)}${controls(parts[i],'changePart('+i)}<button type=button onclick="parts.splice(${i},1);partRows()">×</button></div>`).join('')
  calc()
 }
 function calc(){
