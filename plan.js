@@ -6,7 +6,7 @@ function counter(n,action){
 }
 function batch(n){
  const r=recipes[modal.dataset.recipe]
- $('#batch').innerHTML=counter(n,'batch')+'<ul>'+r.items.map(item=>'<li>'+measure(item,n)+'</li>').join('')+'</ul><small>Whole batch · '+macros(r.m.map(v=>v*n))+'</small>'
+ $('#batch').innerHTML=counter(n,'batch')+'<ul>'+r.items.map((item,j)=>'<li>'+ingredient(idFor(item))+'<span class=grow>'+(r.custom?round(n*r.parts[j].qty/r.yield)+' × '+item:measure(item,n))+'</span><button aria-label="Log displayed amount" onclick="instant('+idFor(item)+',true,'+(r.custom?n*r.parts[j].qty/r.yield:n)+')">+</button></li>').join('')+'</ul><small>Whole batch · '+macros(r.m.map(v=>v*n))+'</small>'
 }
 function setPeople(n){people=n;week()}
 function week(){
@@ -19,5 +19,5 @@ function week(){
  'Warm Thursday’s reserved '+oz(4)+' of beef with salsa for the potatoes.',
  'Cook the shrimp fresh. Dice the zucchini while the rice cooks.',
  'Use cooked sirloin and a baked potato. Double the stew with the recipe controls for Monday lunch.']
- main.innerHTML=`<h1>Week at a glance</h1><p>Seven days of ideas · Tap a meal to cook it. Quantities below are cooked weights.</p>${counter(people,'setPeople')}<p class=sub>${storageTip}</p>`+weekMeals.map((ids,d)=>`<section class=card><h2>${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][d]}</h2><p>${notes[d]}</p>${ids.map((id,j)=>`<button class=course onclick="detail(${familyStart+id},people)"><small>${meals[j]}</small>${recipes[familyStart+id].name} ›</button>`).join('')}</section>`).join('')+'<small>Meal ideas only. Add servings and snacks to fit your goals. When logging, check the selected diary date.</small>'
+ main.innerHTML=`<h1>Week at a glance</h1><p>Seven days of ideas · Tap a meal to cook it. Quantities below are cooked weights.</p>${counter(people,'setPeople')}<p class=sub>${storageTip}</p>`+weekMeals.map((ids,d)=>`<section class=card><h2>${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][d]}</h2><p>${notes[d]}</p>${ids.map((id,j)=>`<button class=course onclick="detail(${familyStart+id},people)"><small>${meals[j]}</small>${photo(familyStart+id)}${recipes[familyStart+id].name} ›</button>`).join('')}</section>`).join('')+'<small>Meal ideas only. Add servings and snacks to fit your goals. When logging, check the selected diary date.</small>'
 }

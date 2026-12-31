@@ -1,0 +1,171 @@
+const catalog=Object.values(foods)
+const builtins=recipes.length
+function initialize(){
+ db.water??={}
+ db.mine??=[]
+ recipes.length=builtins
+ db.mine.forEach(x=>recipes.push({...x,custom:true,items:x.parts.map(p=>catalog[p.id][0]),m:sum(x.parts.map(p=>({qty:p.qty,m:catalog[p.id].slice(1)}))).map(v=>v/x.yield)}))
+}
+function art(sheet,pos){
+ const w=sheet<3?6:5,h=sheet<3?6:8
+ return `<span aria-hidden="true" class="art s${sheet}" style="background-size:${w*100}% ${h*100}%;background-position:${pos%w*100/(w-1)}% ${Math.floor(pos/w)*100/(h-1)}%"></span>`
+}
+function ingredient(id){return art(id<36?0:1,id%36)}
+function photo(i){
+ const r=recipes[i]
+ if(r.custom)return r.photo?`<img class=art alt="" src="${esc(r.photo)}">`:ingredient(r.parts[0].id)
+ if(i<80)return art(3+Math.floor(i/40),i%40)
+ if(i<108)return art(1,21+(i-80)%14)
+ if(i<120)return art(2,i%2?26:[25,27,28,29,30,31][(i-108)/2])
+ return art(2,i<131?(i===120?32:i%2?33:34):i-131)
+}
+const idFor=s=>catalog.findIndex(x=>x[0]===s)
+function rowImage(r){
+ const i=recipes.findIndex(x=>x.name===r.name)
+ return i>=0?photo(i):idFor(r.name)>=0?ingredient(idFor(r.name)):''
+}
+const color=['#f18a28','#f04f80','#309cfc','#18b58d']
+function chips(m){return '<div class=chips>'+[1,2,3,0].map(i=>`<span class=c${i}>${i?['','P','C','F'][i]+' ':''}${round(m[i])}${i?'':' kcal'}</span>`).join('')+'</div>'}
+function dateAt(d,n){let a=new Date(d+'T12:00');a.setDate(a.getDate()+n);return a.toLocaleDateString('sv-SE')}
+function hit(d){
+ const g=db.goals,t=sum(db.log[d]||[])
+ return !!(db.log[d]?.length&&g.some(Boolean)&&g.every((x,i)=>!x||(i===1?t[i]>=x:Math.abs(t[i]-x)<=x*.1)))
+}
+function streak(){
+ let d=today(),k=0
+ if(!hit(d))d=dateAt(d,-1)
+ while(hit(d)){k++;d=dateAt(d,-1)}
+ return k
+}
+function diary(){
+ const rows=log(),t=sum(rows),g=db.goals,w=db.water[day]||0
+ main.innerHTML=`<div class=row><h1>${day===today()?'Today':'Diary'}</h1><button aria-label="Previous day" onclick="shift(-1)">‹</button><input id=date type=date value="${day}" onchange="if(this.value){day=this.value;render()}"><button aria-label="Next day" onclick="shift(1)">›</button></div>
+ <div class=days>${Array.from({length:7},(_,i)=>{const d=dateAt(day,i-3),a=new Date(d+'T12:00');return `<button class="${i===3?'active':''}" onclick="shift(${i-3})"><small>${a.toLocaleDateString('en',{weekday:'short'})}</small>${hit(d)?'★':a.getDate()}</button>`}).join('')}</div>
+ <section class="hero card"><div class=row><button class=streak onclick="go(3)">🔥 ${streak()} day streak</button><button onclick="go(3)">${g.some(Boolean)?'Edit':'Set'} goals ›</button></div>
+ <div class=rings>${[1,2,3,0].map(i=>`<div>${labels[i]}<div class=ring style="--p:${g[i]?Math.min(100,t[i]/g[i]*100):0}%;--ink:${color[i]}"><b>${round(t[i])}${i?'g':''}</b></div><small>${g[i]?Math.abs(Math.round(g[i]-t[i]))+(t[i]>g[i]?' over':' left'):'eaten'}</small></div>`).join('')}</div></section>
+ <div class="water row"><button onclick="go(3)">💧 Water<br><small>${w} / ${db.wg||'—'} fl oz</small></button><div class=meter><div style="width:${db.wg?Math.min(100,w/db.wg*100):0}%"></div></div><button aria-label="Remove eight ounces" onclick="drink(-8)">−</button><button onclick="drink(8)">+ 8 oz</button></div>
+ <div class=pair><button class=cta onclick="meal='';pantry()">＋ Ingredient</button><button class="cta camera" onclick="builder()"><svg class=cam viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg> Photo recipe</button></div>
+ <div class=rail>${suggestions()}</div>
+ <div class=row><h2>Food diary</h2><button onclick="go(1)">Recipes ›</button></div>
+ ${meals.map((n,j)=>{let group=rows.filter(r=>r.meal===n)
+ return `<section class=card><div class=row><div><b>${n}</b>${group.length?chips(sum(group)):'<small>0 kcal</small>'}</div><button class=plus aria-label="Add to ${n}" onclick="pick(${j})">+</button></div>${group.map(r=>`<div class="row entry">${rowImage(r)}<div class=grow>${esc(r.name)} × ${r.qty}<small>${macros(sum([r]))}</small></div><button onclick="edit(${rows.indexOf(r)})">Edit</button></div>`).join('')}</section>`}).join('')}
+ `
+}
+function suggestions(){
+ const seen=new Set(),used=new Set()
+ for(const d of Object.keys(db.log).sort().reverse().filter(d=>d<=day)){
+  for(const r of db.log[d]){
+   const i=recipes.findIndex(x=>x.name===r.name)
+   if(i>=0){seen.add(i);recipes[i].items.forEach(x=>used.add(x))}
+   else used.add(r.name)
+  }
+  if(seen.size>=6)break
+ }
+ const options=recipes.map((r,i)=>({i,score:r.items.filter(x=>used.has(x)).length})).filter(o=>!seen.has(o.i)&&o.score&&!/Tofu|Tuna|Turkey|Salmon/.test(recipes[o.i].name)).sort((a,b)=>b.score-a.score||b.i-a.i).slice(0,5)
+ const strip=(title,ids)=>'<div><h2>'+title+'</h2><div class=strip>'+ids.map(tile).join('')+'</div></div>'
+ return (seen.size?strip('Make again',[...seen].slice(0,5)):'')+(options.length?strip('With similar ingredients',options.map(o=>o.i)):strip('Try something new',[131,132,134,136].filter(i=>!seen.has(i))))
+}
+function tile(i){
+ const r=recipes[i]
+ return `<article class=tile><button class=food onclick="detail(${i})">${photo(i)}<span class=grow><b>${esc(r.name)}</b><small>${r.group} · ${r.custom?'Homemade':r.time+' min'}${r.prep?' · Prep':''}</small>${chips(r.m)}</span></button><button class=plus aria-label="Log ${esc(r.name)}" onclick="instant(${i})">+</button></article>`
+}
+function instant(i,isFood=false,qty=1){
+ const [name,...m]=isFood?catalog[i]:[recipes[i].name,...recipes[i].m]
+ const target=(page===0&&!modal.open?'':meal)||(!isFood?recipes[i].group:meals[new Date().getHours()<11?0:new Date().getHours()<16?1:2])
+ const list=db.log[day]??=[]
+ list.push({name,m,qty,meal:target})
+ if(!save()){list.pop();return}
+ if(modal.open)modal.close()
+ if(!page){meal='';render()}
+ toast('Added to '+target+' · '+day)
+}
+function foodList(choose=false){
+ return catalog.map(([name,...m],i)=>`<article class=tile><button class=food onclick="${choose?'addPart':'food'}(${i})">${ingredient(i)}<span class=grow><b>${name}</b>${chips(m)}</span></button><button class=plus aria-label="Add ${name}" onclick="${choose?'addPart('+i+')':'instant('+i+',true)'}">+</button></article>`).join('')
+}
+function filterList(el){for(const item of el.nextElementSibling.children)item.hidden=!item.textContent.toLowerCase().includes(el.value.toLowerCase().trim())}
+function pantry(){
+ pop('Ingredients',`<p>Tap + for one portion or the name to adjust it.</p><select aria-label="Meal" onchange="meal=this.value">${meals.map(n=>`<option ${meal===n?'selected':''}>${n}</option>`).join('')}</select><input type=search placeholder="Find an ingredient" oninput="filterList(this)"><div>${foodList()}</div>`)
+ meal=$('dialog select').value
+}
+function drink(delta){db.water[day]=Math.max(0,(db.water[day]||0)+delta);save();diary()}
+let parts=[],picture=''
+function builder(){
+ parts=[];picture=''
+ pop('My recipe',`<form id=build><label class=upload>Take or choose a photo<input type=file accept="image/*" onchange="attach(this)"></label><div id=preview></div><label>Recipe name<input name=title maxlength=70 required></label><div class=pair><label>Meal<select name=group>${meals.map(n=>'<option>'+n+'</option>').join('')}</select></label><label>Batch servings<input name=count type=number required min=1 max=100 value=1 oninput="calc()"></label></div><label>Instructions (optional)<textarea name=notes maxlength=2000></textarea></label><div id=parts></div><div id=estimate></div><button class=cta id=create>Save recipe</button></form><h3>Add ingredients</h3><small>Use multiples of the portion shown. For 2 oz of a 4 oz portion, enter 0.5.</small><input type=search placeholder="Find ingredients" oninput="filterList(this)"><div>${foodList(true)}</div>`)
+ $('#build').onsubmit=e=>{
+  e.preventDefault()
+  const f=new FormData(e.target),name=f.get('title').trim()
+  if(!name||recipes.some(r=>r.name.toLowerCase()===name.toLowerCase()))return alert('Choose a unique recipe name.')
+  if(!parts.length)return alert('Add at least one ingredient.')
+  db.mine.push({name,group:f.get('group'),method:f.get('notes'),parts,photo:picture,yield:+f.get('count')})
+  const i=recipes.length;db.fav.push(i)
+  if(!save()){db.mine.pop();db.fav.pop();return}
+  initialize();go(2);detail(i)
+ }
+}
+async function attach(input){
+ const file=input.files[0]
+ if(!file)return
+ const btn=$('#create'),panel=$('#preview')
+ btn.disabled=true
+ try{
+  const img=new Image(),url=URL.createObjectURL(file)
+  img.src=url
+  try{await img.decode()}finally{URL.revokeObjectURL(url)}
+  const c=document.createElement('canvas'),s=Math.min(img.width,img.height)
+  c.width=c.height=320
+  c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,320,320)
+  if(!panel.isConnected)return
+  picture=c.toDataURL('image/jpeg',.7)
+  panel.innerHTML='<img class=art src="'+picture+'" alt="Recipe photo">'
+ }catch{alert('Could not open this photo. Try JPEG or PNG.')}finally{btn.disabled=false}
+}
+function addPart(id){
+ const p=parts.find(x=>x.id===id)
+ if(p)p.qty++
+ else parts.push({id,qty:1})
+ partRows();$('#parts').scrollIntoView({block:'nearest'})
+}
+function partRows(){
+ $('#parts').innerHTML=parts.map(({id,qty},i)=>`<div class="row part">${ingredient(id)}<small class=grow>${catalog[id][0]} ×</small><input aria-label="Portions" type=number min=.01 max=1000 step=any inputmode=decimal required value="${qty}" oninput="parts[${i}].qty=+this.value;calc()"><button type=button onclick="parts.splice(${i},1);partRows()">×</button></div>`).join('')
+ calc()
+}
+function calc(){
+ const m=sum(parts.map(p=>({qty:p.qty,m:catalog[p.id].slice(1)})))
+ $('#estimate').innerHTML='<p>Whole batch</p>'+chips(m)+'<p>Per serving</p>'+chips(m.map(x=>x/Math.max(1,+$('#build').count.value)))
+}
+function validateExtras(b){
+ if(b.mine!==undefined&&!Array.isArray(b.mine))throw Error()
+ if(b.water&& (b.water.constructor!==Object||Object.values(b.water).some(v=>!Number.isFinite(v)||v<0)))throw Error()
+ if(b.wg!=null&&!Number.isFinite(b.wg))throw Error()
+ if(![undefined,0,30,60,120].includes(b.remind))throw Error()
+ for(const x of b.mine||[]){
+  if(typeof x.name!=='string'||typeof x.method!=='string'||!meals.includes(x.group)||!Number.isInteger(x.yield)||x.yield<1||!x.parts.length||!x.parts.every(p=>Number.isInteger(p.id)&&catalog[p.id]&&Number.isFinite(p.qty)&&p.qty>0)||typeof x.photo!=='string'||x.photo&&!/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(x.photo))throw Error()
+ }
+}
+function hydration(){
+ return `<label>Water target (fl oz)<input name=water type=number min=1 max=999 value="${db.wg||''}"></label><label>Water reminders while open<select name=remind>${[0,30,60,120].map(v=>`<option value="${v}" ${db.remind===v?'selected':''}>${v?'Every '+v+' minutes':'Off'}</option>`).join('')}</select></label>
+ <small>Reminders run while this app is active, from 8 AM to 8 PM, until your water goal is met. For reminders when closed, import the calendar file below.</small>
+ <details><summary>How streaks work</summary>Each logged day counts if you reach your protein target and stay within 10% of each other nutrition target you set. Blank targets and water are ignored. The streak uses current goals and includes yesterday while today is in progress.</details>`
+}
+function schedule(){
+ if(!db.remind)return
+ db.due=Date.now()+db.remind*60000
+ if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{})
+}
+setInterval(async()=>{
+ if(!db.remind||!db.wg||Date.now()<db.due)return
+ const h=new Date().getHours()
+ if(h<8||h>=20||(db.water[today()]||0)>=db.wg)return
+ db.due=Date.now()+db.remind*60000;save()
+ toast('Time for a water break')
+ if(window.Notification?.permission==='granted'&&navigator.serviceWorker){
+  try{await (await navigator.serviceWorker.ready).showNotification('Macro & Cheese',{body:'Time for a water break',tag:'water'})}catch{}
+ }
+},30000)
+function calendar(){
+ const now=today().replaceAll('-','')
+ const data=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Macro and Cheese//Water//EN',...[9,12,15,18].flatMap(h=>['BEGIN:VEVENT','UID:water'+h+'@macro-and-cheese','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z','DTSTART:'+now+'T'+String(h).padStart(2,'0')+'0000','DURATION:PT5M','SUMMARY:Water break','RRULE:FREQ=DAILY','TRANSP:TRANSPARENT','BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:Drink some water','END:VALARM','END:VEVENT']),'END:VCALENDAR','']
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data.join('\r\n')],{type:'text/calendar'}));a.download='water.ics';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+initialize();render();openLink()
