@@ -1,0 +1,119 @@
+const $=q=>document.querySelector(q), main=$('main'), modal=$('dialog')
+const key='macro-and-cheese-v1', meals=['Breakfast','Lunch','Dinner','Snack'], labels=['Calories','Protein','Carbs','Fat']
+const today=()=>new Date().toLocaleDateString('sv-SE')
+let db={log:{},goals:[],fav:[],mode:'Track only'}, day=today(), page=0, category='All', query='', meal='', timer
+try{db=JSON.parse(localStorage.getItem(key))||db}catch{alert('Storage unavailable. Check browser settings before logging.')}
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const round=n=>Math.round(n*10)/10
+const sum=rows=>labels.map((_,i)=>rows.reduce((s,r)=>s+r.m[i]*r.qty,0))
+const macros=m=>m.map((v,i)=>round(v)+[' kcal','g protein','g carbs','g fat'][i]).join(' · ')
+const log=()=>db.log[day]||[]
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(db));return true}
+ catch{alert('Could not save. Export your data before closing.');return false}
+}
+function toast(t){clearTimeout(timer);$('#notice').textContent=t;$('#notice').hidden=false;timer=setTimeout(()=>$('#notice').hidden=true,2400)}
+function pop(title,html){
+ modal.innerHTML='<div class=row><h2>'+esc(title)+'</h2><button aria-label="Close" onclick="modal.close()">✕</button></div>'+html
+ modal.showModal();modal.scrollTop=0
+}
+function go(i){page=i;meal='';query='';category=i===2?'Saved':'All';render();scrollTo(0,0)}
+function render(){
+ $('nav').innerHTML=['Diary','Recipes','Saved','Goals'].map((n,i)=>`<button class="${page===i?'active':''}" onclick="go(${i})"><svg width=22 height=22 viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=1.8 stroke-linejoin=round><path d="${['M4 4h16v17H4z M8 2v5m8-5v5M4 10h16M8 15h8','M12 6Q7 3 2 5v15q5-2 10 0 5-2 10 0V5Q17 3 12 6v14','M5 3h14v18l-7-5-7 5z','M12 2a10 10 0 1 0 .01 0M12 7a5 5 0 1 0 .01 0M12 11v2'][i]}"/></svg>${n}</button>`).join('')
+ if(page===0)diary()
+ else if(page===3)goals()
+ else browse()
+}
+function shift(n){let d=new Date(day+'T12:00');d.setDate(d.getDate()+n);day=d.toLocaleDateString('sv-SE');render()}
+function diary(){
+ const rows=log(), totals=sum(rows), g=db.goals
+ const bar=i=>`<div class=bar><div style="background:${['#d4f584','#ffa98b','#e4cbff','#ffda78'][i]};width:${g[i]?Math.min(100,100*totals[i]/g[i]):0}%"></div></div>`
+ const left=Math.round(g[0]-totals[0])
+ main.innerHTML=`<div class=row><h1>${day===today()?'Today':'Diary'}</h1><button onclick="shift(-1)" aria-label="Previous day">‹</button><input id=date type=date value="${day}" onchange="if(this.value){day=this.value;render()}"><button onclick="shift(1)" aria-label="Next day">›</button></div>
+ <section class=hero><div class=row><div><small>Calories eaten</small><span class=big>${Math.round(totals[0])}</span> ${g[0]?'/ '+g[0]:''} kcal</div><button onclick="go(3)">${g.some(Boolean)?'Edit goals':'Set goals'}</button></div>
+ ${g[0]?bar(0)+'<small>'+Math.abs(left)+' kcal '+(left<0?'over goal':'remaining')+'</small>':''}
+ <div class=stats>${[1,2,3].map(i=>`<div><small>${labels[i]}</small>${bar(i)}<b>${round(totals[i])}g</b><small>${g[i]?'of '+g[i]+'g':''}</small></div>`).join('')}</div></section>
+ <div class=row><h2>Food diary</h2><button onclick="go(1)">Browse recipes →</button></div>
+ ${meals.map((n,j)=>{let group=rows.filter(r=>r.meal===n)
+ return `<div class=card><div class=row><div><b>${n}</b><small>${Math.round(sum(group)[0])} kcal</small></div><button onclick="pick(${j})">＋ Add food</button></div>${group.map(r=>`<div class="row entry"><div>${esc(r.name)} × ${r.qty}<small>${macros(sum([r]))}</small></div><button onclick="edit(${rows.indexOf(r)})">Edit</button></div>`).join('')}</div>`}).join('')}
+ <h2>Easy picks</h2><div class=grid>${[120,80,5,104].map(tile).join('')}</div>`
+}
+function pick(j){
+ meal=meals[j]
+ let recent=[...new Map(Object.values(db.log).flat().map(r=>[r.name,r])).values()].reverse().slice(0,6)
+ pop('Add to '+meal.toLowerCase(),`<button class=cta onclick="modal.close();go(1);meal=meals[${j}];category=meal;browse()">Choose recipe</button><button class=cta onclick="pantry()">Common foods</button><button class=cta onclick="quick()">Enter nutrition label</button>${recent.length?'<h3>Log again</h3>':''}`+recent.map((r,i)=>`<button class=card style="width:100%" id=r${i}>${esc(r.name)} · ${r.m[0]} kcal</button>`).join(''))
+ recent.forEach((r,i)=>$('#r'+i).onclick=()=>portion({...r,meal,qty:1}))
+}
+function pantry(){
+ pop('Common foods',Object.values(foods).map(([n,c],i)=>`<button class=card style="width:100%" onclick="food(${i})">${n} · ${c} kcal</button>`).join(''))
+}
+function food(i){let [name,...m]=Object.values(foods)[i];portion({name,m,meal,qty:1})}
+function tile(i){
+ const r=recipes[i],j=meals.indexOf(r.group)
+ const icon=i>=120?"🍝":/Wrap/.test(r.name)?'🌯':/Potato/.test(r.name)?'🥔':/Melt/.test(r.name)?'🥪':/Taco/.test(r.name)?'🌮':/Salad|Boats/.test(r.name)?'🥗':/Oats|Cream/.test(r.name)?['🍎','🍓','🫐','🍌','🍑','🍍'][Math.floor((i-80)%14/2)]:['🍳','🥙','🍲','🥣'][j]
+ return `<button class=tile onclick="detail(${i})"><div class=art style="--bg:${['#ffebbd','#d7ecde','#ffdecb','#eee1ff'][j]}">${icon}</div><small>${r.time} min · ${r.items.length} ingredients</small><strong>${r.name}</strong><div class=row>${Math.round(r.m[0])} kcal <span class=chip>${round(r.m[1])}g P</span></div></button>`
+}
+function browse(){
+ main.innerHTML=`<h1>${page===2?'Saved recipes':'Recipe book'}</h1><p class=sub>${meal?'Adding to '+meal+' · '+day:recipes.length+' easy meals & snacks'} · Estimates per serving</p><input type=search placeholder="Search by recipe or ingredient" value="${esc(query)}" oninput="query=this.value;results()"><div class=scroll>${['All',...meals,'Saved','30g+ protein','Under 300'].map(n=>`<button class="${n===category?'active':''}" onclick="category=this.textContent;page=category==='Saved'?2:1;render()">${n}</button>`).join('')}</div><div id=results class=grid></div>`
+ results()
+}
+function results(){
+ $('#results').innerHTML=recipes.map((r,i)=>(category==='All'||category===r.group||category==='Saved'&&db.fav.includes(i)||category==='30g+ protein'&&r.m[1]>=30||category==='Under 300'&&r.m[0]<300)&&[r.name,...r.items].join(' ').toLowerCase().includes(query.toLowerCase().trim())?tile(i):'').join('')||'<p>No matches. Open a recipe and tap Save to keep it here.</p>'
+}
+function detail(i){
+ const r=recipes[i],liked=db.fav.includes(i)
+ if(!r)return
+ pop(r.name,`<small>${r.time} min with prepared ingredients · 1 serving</small>
+ <p><b>${macros(r.m)}</b></p><div class=row><button id=fav>${liked?'♥ Saved':'♡ Save'}</button><button onclick="share(${i})">Share recipe ↗</button></div>
+ <h3>Ingredients</h3><ul>${r.items.map(n=>'<li>'+n+'</li>').join('')}</ul><p>${r.method}</p><small>Nutrition estimates vary by brand. Use Quick add for exact label values.</small><button class=cta id=logbtn>Log serving · ${day}</button>`)
+ $('#fav').onclick=()=>{db.fav=liked?db.fav.filter(x=>x!==i):[...db.fav,i];save();render();detail(i)}
+ $('#logbtn').onclick=()=>portion({name:r.name,m:r.m,qty:1,meal:meal||r.group})
+}
+async function share(i){
+ const url=location.href.split('#')[0]+'#recipe-'+i
+ try{if(navigator.share)return await navigator.share({title:recipes[i].name,url})}catch(e){if(e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(url);modal.close();toast('Recipe link copied')}catch{prompt('Copy this recipe link',url)}
+}
+function openLink(){
+ const match=location.hash.match(/^#recipe-(\d+)$/)
+ if(match){history.replaceState(null,'',location.pathname);detail(+match[1])}
+}
+function fields(v,required=false){return '<div class=pair>'+labels.map((n,i)=>`<label>${n}${i?' (g)':' (kcal)'}<input name=m type=number inputmode=decimal min=0 max=99999 step=any ${required?'required':''} value="${v[i]??''}"></label>`).join('')+'</div>'}
+function quick(){
+ pop('Quick add','<form><label>Food or meal<input name=title required maxlength=90 placeholder="e.g. Protein bar"></label><p>Per serving</p>'+fields([],true)+'<button class=cta>Choose portion →</button></form>')
+ $('dialog form').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);portion({name:f.get('title'),meal,m:f.getAll('m').map(Number),qty:1})}
+}
+function edit(i){portion(log()[i],i)}
+function portion(r,i=-1){
+ pop(r.name,`<form><label>Meal<select name=meal>${meals.map(n=>`<option ${r.meal===n?'selected':''}>${n}</option>`).join('')}</select></label><label>Servings<input type=number step=any required min=.01 max=1000 inputmode=decimal name=qty value="${r.qty}"></label><p id=total></p><button class=cta>${i<0?'Add':'Update'} · ${day}</button></form>${i>=0?'<button id=remove style="margin-top:12px">Remove entry</button>':''}`)
+ let form=$('dialog form')
+ form.oninput=()=>$('#total').textContent=macros(r.m.map(x=>x*Number(form.qty.value)))
+ form.oninput()
+ function finish(){if(save()){modal.close();go(0)}}
+ form.onsubmit=e=>{e.preventDefault();let rows=db.log[day]??=[];rows[i<0?rows.length:i]={...r,qty:Number(form.qty.value),meal:form.meal.value};finish()}
+ if(i>=0)$('#remove').onclick=()=>{if(confirm('Remove this entry?')){log().splice(i,1);finish()}}
+}
+const modes=['Track only','Weight loss','Maintain','Build muscle']
+function goals(){
+ main.innerHTML=`<h1>Daily goals</h1><form class=card><label>My focus<select name=mode>${modes.map(n=>`<option ${db.mode===n?'selected':''}>${n}</option>`).join('')}</select></label><p class=sub>Choose your own daily targets. Leave any blank to track without a target. Your focus is a label and doesn’t change your numbers.</p>${fields(db.goals)}<button class=cta>Save goals</button></form>
+ <h2>On this device</h2><p>Your diary, goals and favorites stay in this browser. Clearing site data can erase them. Export before switching devices or browsers. Keep your backup private.</p>
+ <button onclick="backup()">Export backup</button><label>Restore a Macro & Cheese backup<input type=file accept=".json" onchange="restore(this.files[0])"></label>
+ <h2>Install</h2><p>On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, use Install app in Chrome. Start logging in the installed app.</p>`
+ $('form').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);db.mode=f.get('mode');db.goals=f.getAll('m').map(v=>+v||null);if(save())go(0)}
+}
+function backup(){
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='Macro & Cheese-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+async function restore(file){
+ if(!file)return
+ try{
+ const b=JSON.parse(await file.text()),valid=v=>Number.isFinite(v)&&v>=0&&v<=99999
+ if(!modes.includes(b.mode)||!Array.isArray(b.goals)||b.goals.length!==4||!b.goals.every(v=>v===null||valid(v))||!b.fav.every(i=>Number.isInteger(i)&&recipes[i])||!b.log||b.log.constructor!==Object||!Object.entries(b.log).every(([d,rows])=>/^\d{4}-\d\d-\d\d$/.test(d)&&rows.every(r=>typeof r.name==='string'&&meals.includes(r.meal)&&valid(r.qty)&&r.m.length===4&&r.m.every(valid))))throw Error()
+ if(confirm('Replace this device’s diary, goals and saved recipes with the backup?')){let old=db;db=b;if(save())go(0);else db=old}
+ }catch{alert('Unable to read this backup.')}
+}
+window.onhashchange=openLink
+let last=today()
+setInterval(()=>{if(last!==today()&&!modal.open){if(day===last){day=today();if(!page)render()}last=today()}},15000)
+render();openLink()
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js')
