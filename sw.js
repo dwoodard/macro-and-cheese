@@ -1,6 +1,6 @@
-const build='5'
+const build='6'
 const version='macro-and-cheese-v'+build
-const files=['index.html','foods.js','plan.js','app.js','ui.js','style.css','food0.webp','food1.webp','food2.webp','food3.webp','food4.webp','app.webmanifest','192.png','512.png']
+const files=['index.html','foods.js','plan.js','app.js','ui.js','style.css','food0.webp','food1.webp','food2.webp','food3.webp','food4.webp','app.webmanifest','mac-192.png','mac-512.png']
 const base=self.registration.scope
 self.oninstall=e=>e.waitUntil((async()=>{
  const cache=await caches.open(version)
