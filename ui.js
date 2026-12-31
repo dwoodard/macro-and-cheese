@@ -60,11 +60,16 @@ function tracker(t,g){
  const dial=i=>`<div class=ring style="--p:${progress(i)}%;--ink:${color[i]}"><b>${value(i)}</b></div>`
  if(!trackerMode)return tabs+`<div class=rings>${[...macros,0].map(i=>`<div>${labels[i]}${dial(i)}<small>${left(i)}</small></div>`).join('')}</div>`
  if(trackerMode===1){
-  const pct=progress(0)
-  return tabs+`<div class=gauge><svg viewBox="0 0 220 176" aria-hidden="true">
-  <g fill="none" stroke-width="14" stroke-linecap="round">
-  <path d="M38 158 A94 94 0 1 1 182 158" stroke="#edeaff"/>
-  ${pct?`<path d="M38 158 A94 94 0 1 1 182 158" stroke="#745af5" pathLength="100" stroke-dasharray="${pct} 101"/>`:''}</g></svg>
+  const circles=[0,...macros].map(i=>{
+   const radius=115-13*i
+   const pct=progress(i)
+   return `<g stroke="${i?color[i]:'#745af5'}">
+    <circle r="${radius}" opacity=".15"/>
+    ${pct>0?`<circle r="${radius}" pathLength="100" stroke-dasharray="${pct} 101"/>`:''}
+   </g>`
+  }).join('')
+  return tabs+`<div class=gauge><svg viewBox="0 0 244 244" aria-hidden="true">
+  <g transform="translate(122 122) rotate(-90)" fill="none" stroke-width="10" stroke-linecap="round">${circles}</g></svg>
   <div><small>Calories eaten</small><strong>${value(0)}</strong><small>${g[0]?'of '+g[0]+' kcal':'kcal'}</small><b>${g[0]?left(0):''}</b></div></div>
   <div class=macroCards>${macros.map(i=>`<div style="--ink:${color[i]}"><b>${labels[i]}</b><strong>${value(i)}</strong><div><i style="width:${progress(i)}%"></i></div><small>${left(i)}</small></div>`).join('')}</div>`
  }
