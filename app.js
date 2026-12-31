@@ -98,7 +98,7 @@ function goals(){
  main.innerHTML=`<h1>Daily goals</h1><form class=card><label>My focus<select name=mode>${modes.map(n=>`<option ${db.mode===n?'selected':''}>${n}</option>`).join('')}</select></label><p class=sub>Choose your own daily targets. Leave any blank to track without a target. Your focus is a label and doesn’t change your numbers.</p>${fields(db.goals)}${hydration()}<button class=cta>Save goals</button></form>
  <button onclick="calendar()">Download daily water alerts · 9am, noon, 3pm, 6pm</button><p class=sub>Calendar alerts repeat independently of your water log. Remove them in Calendar.</p><h2>On this device</h2><p>Your diary, goals and favorites stay in this browser. Clearing site data can erase them. Export before switching devices or browsers. Keep your backup private.</p>
  <button onclick="backup()">Export backup</button><label>Restore a Macro & Cheese backup<input type=file accept=".json" onchange="restore(this.files[0])"></label>
- <h2>Install</h2><p>On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, use Install app in Chrome. Start logging in the installed app.</p>`
+ <h2>App updates</h2><p>Version 4 · <a href="./update.html">Check for updates</a></p><h2>Install</h2><p>On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, use Install app in Chrome. Start logging in the installed app.</p>`
  $('form').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);db.wg=+f.get('water');db.remind=+f.get('remind');schedule();db.mode=f.get('mode');db.goals=f.getAll('m').map(v=>+v||null);if(save())go(0)}
 }
 function backup(){
@@ -117,7 +117,26 @@ window.onhashchange=openLink
 let last=today()
 setInterval(()=>{if(last!==today()&&!modal.open){if(day===last){day=today();if(!page)render()}last=today()}},15000)
 
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js')
+if('serviceWorker' in navigator){
+ const sw=navigator.serviceWorker
+ const check=()=>{
+  const channel=new MessageChannel()
+  channel.port1.onmessage=e=>{
+   if(Number(e.data)>4){
+    if(modal.open)modal.addEventListener('close',()=>location.reload(),{once:true})
+    else location.reload()
+   }
+  }
+  sw.controller?.postMessage('build',[channel.port2])
+ }
+ sw.addEventListener('controllerchange',check)
+ sw.register('./sw.js?build=4',{updateViaCache:'none'}).then(reg=>{
+  check()
+  document.addEventListener('visibilitychange',()=>{
+   if(!document.hidden){check();reg.update().catch(()=>{})}
+  })
+ }).catch(()=>{})
+}
 
 function measure(s,n){
  const match=s.match(/^([¼½¾]|\d+) (.+)$/)

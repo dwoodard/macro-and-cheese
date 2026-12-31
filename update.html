@@ -1,0 +1,19 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Update Macro & Cheese</title>
+<style>body{font:17px/1.5 system-ui;color:#222643;background:#f5f6fa;max-width:420px;margin:14vh auto;padding:24px}a,button{display:inline-block;padding:14px;border-radius:16px;background:#6354e8;color:white;border:0;font:inherit;text-decoration:none}h1{letter-spacing:-1px}</style>
+<h1>Macro &amp; Cheese</h1><p id=status role=status>Updating the app on this device…</p><p>Your diary and saved recipes stay on this device.</p>
+<div hidden id=retry><button onclick="location.reload()">Retry</button> <a href="./">Open app</a></div>
+<script>
+const fail=()=>{document.querySelector('#status').textContent='The update hasn’t finished. Check your connection and retry.';document.querySelector('#retry').hidden=false}
+if(!navigator.serviceWorker)location.replace('./index.html?build=4')
+else{
+ const sw=navigator.serviceWorker
+ const check=()=>{
+  const channel=new MessageChannel()
+  channel.port1.onmessage=e=>{if(Number(e.data)>=4)location.replace('./')}
+  sw.controller?.postMessage('build',[channel.port2])
+ }
+ sw.addEventListener('controllerchange',check)
+ setTimeout(fail,30000)
+ sw.register('./sw.js?build=4',{updateViaCache:'none'}).then(check).catch(fail)
+}
+</script></html>

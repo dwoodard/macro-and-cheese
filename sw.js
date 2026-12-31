@@ -1,4 +1,21 @@
-const version='macro-and-cheese-v3'
-self.oninstall=e=>e.waitUntil(caches.open(version).then(c=>c.addAll(['./','index.html','foods.js','plan.js','app.js','ui.js','style.css','food0.webp','food1.webp','food2.webp','food3.webp','food4.webp','app.webmanifest','192.png','512.png'])).then(()=>self.skipWaiting()))
-self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('macro-and-cheese-')&&k!==version).map(k=>caches.delete(k)))).then(()=>clients.claim()))
-self.onfetch=e=>{if(e.request.method==='GET')e.respondWith(caches.open(version).then(c=>c.match(e.request,{ignoreSearch:true})).then(r=>r||fetch(e.request)))}
+const build='4'
+const version='macro-and-cheese-v'+build
+const files=['index.html','foods.js','plan.js','app.js','ui.js','style.css','food0.webp','food1.webp','food2.webp','food3.webp','food4.webp','app.webmanifest','192.png','512.png']
+const base=self.registration.scope
+self.oninstall=e=>e.waitUntil((async()=>{
+ const cache=await caches.open(version)
+ await cache.addAll(files.map(path=>new Request(new URL(path+'?build='+build,base),{cache:'reload'})))
+ await self.skipWaiting()
+})())
+self.onactivate=e=>e.waitUntil((async()=>{
+ await clients.claim()
+ await Promise.all((await caches.keys()).filter(k=>k.startsWith('macro-and-cheese-')&&k!==version).map(k=>caches.delete(k)))
+})())
+self.onmessage=e=>{if(e.data==='build')e.ports[0]?.postMessage(build)}
+self.onfetch=e=>{
+ const u=new URL(e.request.url)
+ if(e.request.method!=='GET'||!u.href.startsWith(base))return
+ const path=u.pathname.slice(new URL(base).pathname.length)||'index.html'
+ if(!files.includes(path))return
+ e.respondWith(caches.open(version).then(c=>c.match(new URL(path,base).href,{ignoreSearch:true})).then(r=>r||fetch(e.request)))
+}
