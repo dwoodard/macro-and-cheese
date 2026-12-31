@@ -38,6 +38,51 @@ function rowImage(r){
  return i>=0?photo(i):idFor(r.name)>=0?ingredient(idFor(r.name)):''
 }
 const color=['#f18a28','#f04f80','#309cfc','#18b58d']
+const trackerViews=['Rings','Calories','Split']
+let trackerMode=0
+try {trackerMode=Math.max(0,trackerViews.indexOf(localStorage.getItem(key+'-view')))} catch {}
+function chooseTracker(i){
+ trackerMode=i
+ try {localStorage.setItem(key+'-view',trackerViews[i])} catch {toast('View changed for this session')}
+ $('#tracker').innerHTML=tracker(sum(log()),db.goals)
+ $('#tracker [aria-pressed=true]').focus({preventScroll:true})
+}
+function tracker(t,g){
+ const tabs=`<div role=group aria-label="Macro tracker view" class=viewSwitch>${trackerViews.map((v,i)=>`<button aria-pressed="${i===trackerMode}" onclick="chooseTracker(${i})">${v}</button>`).join('')}</div>`
+ const macros=[1,2,3]
+ const value=i=>round(t[i])+(i?'g':'')
+ const left=i=>{
+  if(!g[i])return 'eaten'
+  const diff=round(g[i]-t[i])
+  return diff===0?'Goal met':Math.abs(diff)+(i?'g':'')+(diff<0?' over':' left')
+ }
+ const progress=i=>g[i]?Math.min(100,100*t[i]/g[i]):0
+ const dial=i=>`<div class=ring style="--p:${progress(i)}%;--ink:${color[i]}"><b>${value(i)}</b></div>`
+ if(!trackerMode)return tabs+`<div class=rings>${[...macros,0].map(i=>`<div>${labels[i]}${dial(i)}<small>${left(i)}</small></div>`).join('')}</div>`
+ if(trackerMode===1){
+  const pct=progress(0)
+  return tabs+`<div class=gauge><svg viewBox="0 0 220 176" aria-hidden="true">
+  <g fill="none" stroke-width="14" stroke-linecap="round">
+  <path d="M38 158 A94 94 0 1 1 182 158" stroke="#edeaff"/>
+  ${pct?`<path d="M38 158 A94 94 0 1 1 182 158" stroke="#745af5" pathLength="100" stroke-dasharray="${pct} 101"/>`:''}</g></svg>
+  <div><small>Calories eaten</small><strong>${value(0)}</strong><small>${g[0]?'of '+g[0]+' kcal':'kcal'}</small><b>${g[0]?left(0):''}</b></div></div>
+  <div class=macroCards>${macros.map(i=>`<div style="--ink:${color[i]}"><b>${labels[i]}</b><strong>${value(i)}</strong><div><i style="width:${progress(i)}%"></i></div><small>${left(i)}</small></div>`).join('')}</div>`
+ }
+ const energy=a=>[a[1]*4,a[2]*4,a[3]*9]
+ const total=a=>a.reduce((s,x)=>s+x,0)
+ const kcal=energy(t),combined=total(kcal)
+ let end=0
+ const stops=kcal.map((k,i)=>{let start=end;end+=combined?100*k/combined:0;return color[i+1]+' '+start+'% '+end+'%'}).join(',')
+ const start=-(new Date(day+'T12:00').getDay()+6)%7
+ const days=Array.from({length:7},(_,j)=>dateAt(day,start+j))
+ const week=days.map(d=>energy(sum(db.log[d]||[])))
+ const max=Math.max(1,...week.map(total))
+ return tabs+`<div class=splitPanel><div class=donut style="background:${combined?'conic-gradient('+stops+')':'#eef0f6'}"><div><strong>${value(0)}</strong><small>kcal eaten</small></div></div>
+ <div>${macros.map(i=>`<div class=legend><i style="background:${color[i]}"></i>${labels[i]}<b>${combined?round(kcal[i-1]*100/combined)+'%':'—'}</b><small>${value(i)}</small></div>`).join('')}</div></div>
+ <div class=row><b>Weekly split</b><small>${g[0]?'Calories · '+left(0) : ''}</small></div>
+ <div class=weekly>${days.map((d,j)=>`<button onclick="shift(${start+j})" aria-pressed="${d===day}" aria-label="${d}, ${round(total(week[j]))} macro calories"><span>${week[j].map((v,k)=>`<i style="height:${100*v/max}%;background:${color[k+1]}"></i>`).join('')}</span>${new Date(d+'T12:00').toLocaleDateString('en',{weekday:'short'})}</button>`).join('')}</div>
+ <small class=splitNote>${combined?'Share of calories from protein, carbs and fat.':'Log food to see your macro split.'} Bars use 4, 4 and 9 kcal per gram, so totals may differ from labels.</small>`
+}
 function chips(m){return '<div class=chips>'+[1,2,3,0].map(i=>`<span class=c${i}>${i?['','P','C','F'][i]+' ':''}${round(m[i])}${i?'':' kcal'}</span>`).join('')+'</div>'}
 function dateAt(d,n){let a=new Date(d+'T12:00');a.setDate(a.getDate()+n);return a.toLocaleDateString('sv-SE')}
 function hit(d){
@@ -55,7 +100,7 @@ function diary(){
  main.innerHTML=`<div class=row><h1>${day===today()?'Today':'Diary'}</h1><button aria-label="Previous day" onclick="shift(-1)">‹</button><input id=date type=date value="${day}" onchange="if(this.value){day=this.value;render()}"><button aria-label="Next day" onclick="shift(1)">›</button></div>
  <div class=days>${Array.from({length:7},(_,i)=>{const d=dateAt(day,i-3),a=new Date(d+'T12:00');return `<button class="${i===3?'active':''}" onclick="shift(${i-3})"><small>${a.toLocaleDateString('en',{weekday:'short'})}</small>${hit(d)?'★':a.getDate()}</button>`}).join('')}</div>
  <section class="hero card"><div class=row><button class=streak onclick="go(3)">🔥 ${streak()} day streak</button><button onclick="go(3)">${g.some(Boolean)?'Edit':'Set'} goals ›</button></div>
- <div class=rings>${[1,2,3,0].map(i=>`<div>${labels[i]}<div class=ring style="--p:${g[i]?Math.min(100,t[i]/g[i]*100):0}%;--ink:${color[i]}"><b>${round(t[i])}${i?'g':''}</b></div><small>${g[i]?Math.abs(Math.round(g[i]-t[i]))+(t[i]>g[i]?' over':' left'):'eaten'}</small></div>`).join('')}</div></section>
+ <div id=tracker>${tracker(t,g)}</div></section>
  <div class="water row"><button onclick="go(3)">💧 Water<br><small>${w} / ${db.wg||'—'} fl oz</small></button><div class=meter><div style="width:${db.wg?Math.min(100,w/db.wg*100):0}%"></div></div><button aria-label="Remove eight ounces" onclick="drink(-8)">−</button><button onclick="drink(8)">+ 8 oz</button></div>
  <div class=pair><button class=cta onclick="meal='';pantry()">＋ Ingredient</button><button class="cta camera" onclick="builder()"><svg class=cam viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg> Photo recipe</button></div>
  <div class=rail>${suggestions()}</div>
