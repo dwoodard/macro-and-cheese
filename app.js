@@ -35,7 +35,7 @@ function pick(j){
 }
 function food(i){let [name,...m]=catalog[i];portion({name,m,meal,qty:1})}
 function browse(){
- main.innerHTML=`<h1>${page===2?'Saved recipes':'Recipe book'}</h1><div class=pair><button class=cta onclick="pantry()">＋ Ingredient</button><button class="cta camera" onclick="builder()"><svg class=cam viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg> Photo recipe</button></div>${scanButton}<p class=sub>${meal?'Adding to '+meal+' · '+day:'Simple meals & snacks'} · Estimates per serving</p><input type=search placeholder="Search by recipe or ingredient" value="${esc(query)}" oninput="query=this.value;results()"><div class=scroll>${['Family','Coffee','Drinks','Desserts','Meals','Mine','Meal prep',...meals,'30g+ protein','Under 300','All'].map(n=>`<button class="${n===category?'active':''}" onclick="category=this.textContent;query='';page=category==='Saved'?2:1;render()">${n}</button>`).join('')}</div><div id=results class=grid></div>`
+ main.innerHTML=`<h1>${page===2?'Saved recipes':'Recipe book'}</h1><p class=sub>${meal?'Adding to '+meal+' · '+day:'Simple meals & snacks'} · Estimates per serving</p><input type=search placeholder="Search by recipe or ingredient" value="${esc(query)}" oninput="query=this.value;results()"><div class=scroll>${['Family','Coffee','Drinks','Desserts','Meals','Mine','Meal prep',...meals,'30g+ protein','Under 300','All'].map(n=>`<button class="${n===category?'active':''}" onclick="category=this.textContent;query='';page=category==='Saved'?2:1;render()">${n}</button>`).join('')}</div><div id=results class=grid></div>`
  results()
 }
 function results(){
@@ -223,7 +223,7 @@ function goals(){
  main.innerHTML=`<h1>Daily goals</h1><form class=card><label>My focus<select name=mode>${modes.map(n=>`<option value="${n}" ${db.mode===n?'selected':''}>${n==='Build muscle'?'Build muscle / bulk':n}</option>`).join('')}</select></label><p class=sub>Choose a focus to fill in example targets for adults, based on 2,000 maintenance calories. These are editable examples, not personalized estimates. Adjust water for your activity and climate. Leave any target blank to skip it.</p><div class=pair><button type=button id=preset>Use defaults</button><button type=button id=revert>Undo changes</button></div>${fields(db.goals)}${hydration()}<button class=cta>Save goals</button></form>
  <button onclick="calendar()">Download daily water alerts · 9am, noon, 3pm, 6pm</button><p class=sub>Calendar alerts repeat independently of your water log. Remove them in Calendar.</p><h2>On this device</h2><p>Your diary, goals and favorites stay in this browser. Clearing site data can erase them. Export before switching devices or browsers. Keep your backup private.</p>
  <button onclick="backup()">Export backup</button><label>Restore a Macro & Cheese backup<input type=file accept=".json" onchange="restore(this.files[0])"></label>
- <button type=button class=cta onclick="shareApp()">Share Macro &amp; Cheese</button><p><a href="og-mighty-mac.jpg" target="_blank" rel="noopener">Open the share image</a></p><h2>App updates</h2><p>Version 19 · <a href="./update.html">Check for updates</a></p><h2>Install</h2><p>On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, use Install app in Chrome. Start logging in the installed app.</p>`
+ <button type=button class=cta onclick="shareApp()">Share Macro &amp; Cheese</button><p><a href="og-mighty-mac.jpg" target="_blank" rel="noopener">Open the share image</a></p><h2>App updates</h2><p>Version 20 · <a href="./update.html">Check for updates</a></p><h2>Install</h2><p>On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, use Install app in Chrome. Start logging in the installed app.</p>`
  const form=$('form'), focus=form.elements.mode
  function apply(){
   const values=presets[focus.value]||[]
@@ -259,7 +259,7 @@ if('serviceWorker' in navigator){
  const check=()=>{
   const channel=new MessageChannel()
   channel.port1.onmessage=e=>{
-   if(Number(e.data)>19){
+   if(Number(e.data)>20){
     if(modal.open)modal.addEventListener('close',()=>location.reload(),{once:true})
     else location.reload()
    }
@@ -267,7 +267,7 @@ if('serviceWorker' in navigator){
   sw.controller?.postMessage('build',[channel.port2])
  }
  sw.addEventListener('controllerchange',check)
- sw.register('./sw.js?build=19',{updateViaCache:'none'}).then(reg=>{
+ sw.register('./sw.js?build=20',{updateViaCache:'none'}).then(reg=>{
   check()
   document.addEventListener('visibilitychange',()=>{
    if(!document.hidden){check();reg.update().catch(()=>{})}

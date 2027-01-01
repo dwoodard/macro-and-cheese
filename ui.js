@@ -1,3 +1,17 @@
+function addMenu(){
+ const actions=[
+  ['Ingredient','Search foods and adjust portions','pantry','M5 19C1 6 12 7 20 3c1 12-3 18-13 16M3 21l12-12'],
+  ['Find or scan','Product name, label or barcode','scanFood','M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M7 8v8m3-8v8m4-8v8m3-8v8'],
+  ['Photo recipe','Build a recipe from ingredients','builder','M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'],
+  ['Quick add','Enter calories and macros','quick','M4 20l4-1L20 7l-4-4L4 15zM13 6l4 4']
+ ]
+ pop('Add food',`<div class=addMenu>${actions.map(([name,hint,fn,path])=>`<button onclick="${fn}()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg><span>${name}<small>${hint}</small></span>›</button>`).join('')}</div>`)
+}
+function toggleDates(){
+ const panel=$('#datePanel')
+ panel.hidden=!panel.hidden
+ $('#dateToggle').setAttribute('aria-expanded',String(!panel.hidden))
+}
 const catalog=Object.values(foods)
 const builtins=recipes.length
 const originalNames=recipes.map(r=>r.name)
@@ -111,13 +125,20 @@ function streak(){
 }
 function diary(){
  const rows=log(),t=sum(rows),g=db.goals,w=db.water[day]||0
- main.innerHTML=`<div class=row><h1>${day===today()?'Today':'Diary'}</h1><button aria-label="Previous day" onclick="shift(-1)">‹</button><input id=date type=date value="${day}" onchange="if(this.value){day=this.value;render()}"><button aria-label="Next day" onclick="shift(1)">›</button></div>
+ const date=new Date(day+'T12:00')
+ const shortDate=date.toLocaleDateString('en-US',{month:'short',day:'numeric',...(day.slice(0,4)!==today().slice(0,4)?{year:'numeric'}:{})})
+ const weekday=day===today()?'Today':date.toLocaleDateString('en-US',{weekday:'short'})
+ main.innerHTML=`<div class=dayBar>
+ <button aria-label="Previous day" onclick="shift(-1)">‹</button>
+ <button id=dateToggle aria-controls=datePanel aria-expanded=false onclick="toggleDates()">${weekday}<span> · ${shortDate}</span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5"/></svg></button>
+ <button aria-label="Next day" onclick="shift(1)">›</button></div>
+ <div id=datePanel hidden>
  <div class=days>${Array.from({length:7},(_,i)=>{const d=dateAt(day,i-3),a=new Date(d+'T12:00');return `<button class="${i===3?'active':''}" onclick="shift(${i-3})"><small>${a.toLocaleDateString('en',{weekday:'short'})}</small>${hit(d)?'★':a.getDate()}</button>`}).join('')}</div>
+ <div class=row><input aria-label="Diary date" id=date type=date value="${day}" onchange="if(this.value){day=this.value;render()}"><button onclick="day=today();render()">Go to today</button></div></div>
  <section class="hero card"><div class="row trackerHead"><button class=streak onclick="go(3)">🔥 ${streak()} day streak</button><button class=goalLink onclick="go(3)">Goals ›</button>
  <select class=viewSwitch aria-label="Macro tracker view" onchange="chooseTracker(+this.value)">${trackerViews.map((v,i)=>`<option value="${i}" ${i===trackerMode?'selected':''}>${v}</option>`).join('')}</select></div>
  <div id=tracker>${tracker(t,g)}</div></section>
  <div class="water row"><button onclick="go(3)">💧 Water<br><small>${w} / ${db.wg||'—'} fl oz</small></button><div class=meter><div style="width:${db.wg?Math.min(100,w/db.wg*100):0}%"></div></div><button aria-label="Remove eight ounces" onclick="drink(-8)">−</button><button onclick="drink(8)">+ 8 oz</button></div>
- <div class=pair><button class=cta onclick="meal='';pantry()">＋ Ingredient</button><button class="cta camera" onclick="builder()"><svg class=cam viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg> Photo recipe</button></div>${scanButton}
  <div class=rail>${suggestions()}</div>
  <div class=row><h2>Food diary</h2><button onclick="go(1)">Recipes ›</button></div>
  ${meals.map((n,j)=>{let group=rows.filter(r=>r.meal===n)
