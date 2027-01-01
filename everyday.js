@@ -132,20 +132,20 @@ function findFoods(el,select=false){
   box.querySelector('.active').classList.remove('active')
   box.querySelector('button').classList.add('active')
  }
- const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-,]/g,' ')
+ const clean=normalizeFood
  const words=clean(box.querySelector('input').value.trim()).split(/\s+/)
  const category=box.querySelector('.active').textContent
  const recent=[...new Set(Object.keys(db.log).sort().reverse().flatMap(d=>db.log[d].slice().reverse().map(r=>idFor(r.name))).filter(i=>i>=0))]
  const jump=box.querySelector('#toRecipes')
  if(jump){
-  const matches=recipes.slice(previousRecipeCount,builtins).filter(r=>words.every(w=>clean(r.name+' '+r.section).includes(w)))
+  const matches=recipes.filter(r=>recipeMatches(r,box.querySelector('input').value))
   jump.hidden=!words[0]||!matches.length
   jump.textContent='See '+matches.length+' matching recipe'+(matches.length===1?'':'s')+' →'
  }
  let count=0
  for(const item of list.children){
   const i=+item.dataset.id
-  const text=clean(catalog[i][0]+' '+(extras[i-extraStart]?.tags||''))
+  const text=ingredientText(i)
   const rank=recent.indexOf(i)
   item.style.order=category==='Recent'?rank:0
   item.hidden=!(category==='All'||(category==='Recent'?rank>=0:foodCategory(i)===category))||!words.every(w=>text.includes(w))

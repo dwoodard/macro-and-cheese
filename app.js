@@ -34,10 +34,23 @@ function pick(j){
 }
 function food(i){let [name,...m]=Object.values(foods)[i];portion({name,m,meal,qty:1})}
 function browse(){
- main.innerHTML=`<h1>${page===2?'Saved recipes':'Recipe book'}</h1><div class=pair><button class=cta onclick="pantry()">＋ Ingredient</button><button class="cta camera" onclick="builder()"><svg class=cam viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg> Photo recipe</button></div><p class=sub>${meal?'Adding to '+meal+' · '+day:'Simple meals & snacks'} · Estimates per serving</p><input type=search placeholder="Search by recipe or ingredient" value="${esc(query)}" oninput="query=this.value;results()"><div class=scroll>${['Family','Coffee','Drinks','Meals','Mine','Meal prep',...meals,'30g+ protein','Under 300','All'].map(n=>`<button class="${n===category?'active':''}" onclick="category=this.textContent;page=category==='Saved'?2:1;render()">${n}</button>`).join('')}</div><div id=results class=grid></div>`
+ main.innerHTML=`<h1>${page===2?'Saved recipes':'Recipe book'}</h1><div class=pair><button class=cta onclick="pantry()">＋ Ingredient</button><button class="cta camera" onclick="builder()"><svg class=cam viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg> Photo recipe</button></div><p class=sub>${meal?'Adding to '+meal+' · '+day:'Simple meals & snacks'} · Estimates per serving</p><input type=search placeholder="Search by recipe or ingredient" value="${esc(query)}" oninput="query=this.value;results()"><div class=scroll>${['Family','Coffee','Drinks','Desserts','Meals','Mine','Meal prep',...meals,'30g+ protein','Under 300','All'].map(n=>`<button class="${n===category?'active':''}" onclick="category=this.textContent;query='';page=category==='Saved'?2:1;render()">${n}</button>`).join('')}</div><div id=results class=grid></div>`
  results()
 }
 function results(){
+ if(query.trim() && page!==2){
+  const words=normalizeFood(query).trim().split(/\s+/)
+  const hits=recipes.map((r,i)=>({i,r})).filter(({r})=>recipeMatches(r))
+  const matches=foodList(false,i=>words.every(w=>ingredientText(i).includes(w)))
+  const heading=s=>'<h3 style="grid-column:1/-1">'+s+'</h3>'
+  const score=r=>words.every(w=>normalizeFood(r.name).includes(w))?2:r.group===category?1:0
+  hits.sort((a,b)=>score(b.r)-score(a.r))
+  const section=(title,items)=>items.length?heading(title)+items.map(({i})=>tile(i)).join(''):''
+  $('#results').innerHTML=section('Recipes · all categories',hits.filter(({r})=>score(r)===2))+
+   (matches?heading('Ingredients')+matches:'')+
+   section('Recipes with these ingredients',hits.filter(({r})=>score(r)!==2))||'<p>No matches. Try a shorter name or use Quick add.</p>'
+  return
+ }
  $('#results').innerHTML=recipes.map((r,i)=>({r,i})).sort((a,b)=>(b.i>=familyStart)-(a.i>=familyStart)).map(({r,i})=>(category==='All'||category===r.section||category==='Drinks'&&r.section==='Coffee'||category==='Mine'&&r.custom||category==='Saved'&&db.fav.includes(i)||(!/Tofu|Salmon|Tuna|Turkey/.test(r.name)&&(category==='Family'||category==='Meal prep'&&r.prep||category===r.group||category==='30g+ protein'&&r.m[1]>=30||category==='Under 300'&&r.m[0]<300)))&&recipeMatches(r)?tile(i):'').join('')||'<p>No matches. Open a recipe and tap Save to keep it here.</p>'
 }
 function detail(i,n=1){
@@ -91,7 +104,14 @@ function portion(r,i=-1){
  let form=$('dialog form')
  if(single)$('#total').textContent=macros(sum([r]))
  else form.oninput=()=>$('#total').textContent=macros(r.m.map(x=>x*Number(form.qty.value)))
- if(!single)form.oninput()
+ if(!single){
+  const half=document.createElement('button')
+  half.type='button'
+  half.textContent='½ serving'
+  half.onclick=()=>{form.qty.value='0.5';form.oninput()}
+  form.qty.closest('label').after(half)
+  form.oninput()
+ }
  function finish(){if(save()){modal.close();go(0)}}
  form.onsubmit=e=>{e.preventDefault();if(form.logdate)day=form.logdate.value;let rows=db.log[day]??=[];rows[i<0?rows.length:i]=single?{name:catalog[single.id][0],m:catalog[single.id].slice(1),qty:single.qty,unit:single.unit,meal:form.meal.value}:{...r,qty:Number(form.qty.value),meal:form.meal.value};finish()}
  if(i>=0)$('#remove').onclick=()=>{if(confirm('Remove this entry?')){log().splice(i,1);finish()}}
@@ -106,7 +126,7 @@ function goals(){
  main.innerHTML=`<h1>Daily goals</h1><form class=card><label>My focus<select name=mode>${modes.map(n=>`<option value="${n}" ${db.mode===n?'selected':''}>${n==='Build muscle'?'Build muscle / bulk':n}</option>`).join('')}</select></label><p class=sub>Choose a focus to fill in example targets for adults, based on 2,000 maintenance calories. These are editable examples, not personalized estimates. Adjust water for your activity and climate. Leave any target blank to skip it.</p><div class=pair><button type=button id=preset>Use defaults</button><button type=button id=revert>Undo changes</button></div>${fields(db.goals)}${hydration()}<button class=cta>Save goals</button></form>
  <button onclick="calendar()">Download daily water alerts · 9am, noon, 3pm, 6pm</button><p class=sub>Calendar alerts repeat independently of your water log. Remove them in Calendar.</p><h2>On this device</h2><p>Your diary, goals and favorites stay in this browser. Clearing site data can erase them. Export before switching devices or browsers. Keep your backup private.</p>
  <button onclick="backup()">Export backup</button><label>Restore a Macro & Cheese backup<input type=file accept=".json" onchange="restore(this.files[0])"></label>
- <button type=button class=cta onclick="shareApp()">Share Macro &amp; Cheese</button><p><a href="og-mighty-mac.jpg" target="_blank" rel="noopener">Open the share image</a></p><h2>App updates</h2><p>Version 14 · <a href="./update.html">Check for updates</a></p><h2>Install</h2><p>On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, use Install app in Chrome. Start logging in the installed app.</p>`
+ <button type=button class=cta onclick="shareApp()">Share Macro &amp; Cheese</button><p><a href="og-mighty-mac.jpg" target="_blank" rel="noopener">Open the share image</a></p><h2>App updates</h2><p>Version 15 · <a href="./update.html">Check for updates</a></p><h2>Install</h2><p>On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, use Install app in Chrome. Start logging in the installed app.</p>`
  const form=$('form'), focus=form.elements.mode
  function apply(){
   const values=presets[focus.value]||[]
@@ -142,7 +162,7 @@ if('serviceWorker' in navigator){
  const check=()=>{
   const channel=new MessageChannel()
   channel.port1.onmessage=e=>{
-   if(Number(e.data)>14){
+   if(Number(e.data)>15){
     if(modal.open)modal.addEventListener('close',()=>location.reload(),{once:true})
     else location.reload()
    }
@@ -150,7 +170,7 @@ if('serviceWorker' in navigator){
   sw.controller?.postMessage('build',[channel.port2])
  }
  sw.addEventListener('controllerchange',check)
- sw.register('./sw.js?build=14',{updateViaCache:'none'}).then(reg=>{
+ sw.register('./sw.js?build=15',{updateViaCache:'none'}).then(reg=>{
   check()
   document.addEventListener('visibilitychange',()=>{
    if(!document.hidden){check();reg.update().catch(()=>{})}
@@ -179,8 +199,14 @@ async function shareApp(){
  catch{prompt('Copy the app link',url)}
 }
 
-function recipeMatches(r){
- const clean=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-,]/g,' ')
+function normalizeFood(s){
+ return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-,]/g,' ').replace(/berries\b/g,'berry').replace(/icecream/g,'ice cream').replace(/sundaes\b/g,'sundae').replace(/milk shake/g,'milkshake').replace(/pb&j/g,'peanut butter jelly')
+}
+function ingredientText(i){
+ return normalizeFood(catalog[i][0]+' '+(extras[i-extraStart]?.tags||''))
+}
+function recipeMatches(r,term=query){
+ const clean=normalizeFood
  const text=clean([r.name,r.section||'',...r.items].join(' '))
- return clean(query).trim().split(/\s+/).every(word=>text.includes(word))
+ return clean(term).trim().split(/\s+/).every(word=>text.includes(word))
 }

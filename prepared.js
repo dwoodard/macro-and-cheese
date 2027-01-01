@@ -18,6 +18,34 @@ for(const [name,k,p,c,f,pic] of pantryAdditions){
  foods['Extra'+extras.length]=food
  extras.push({food,category:name.includes('water')||name.includes('ice cubes')?'Drinks':'Extras',pic,tags:''})
 }
+// Packaged portions can be logged directly or used in a recipe.
+const pantryStart=Object.keys(foods).length
+for(const [name,k,p,c,f,pic,category] of [
+ ['½ cup packaged vanilla ice cream',137,2,16,7,59],
+ ['½ cup packaged chocolate ice cream',143,2.5,19,7,59],
+ ['½ cup packaged strawberry ice cream',127,2,18,5.5,59],
+ ['½ cup vanilla frozen yogurt',110,3,20,2,59],
+ ['1 tbsp strawberry sundae topping',45,0,11,0,-29],
+ ['1 tbsp hot fudge sauce',60,.5,10,2,57],
+ ['8 fl oz root beer',100,0,26,0,20,'Drinks'],
+ ['1 cup diced mango',99,1.4,25,.6,-35,'Produce'],
+ ['1 cup watermelon cubes',46,.9,11.5,.2,-29,'Produce'],
+ ['1 cup sweet cherries',97,1.6,25,.3,-29,'Produce'],
+ ['1 medium pear',101,.6,27,.3,-31,'Produce'],
+ ['1 cup sliced mushrooms',15,2.2,2.3,.2,-46,'Produce'],
+ ['1 hot dog bun',120,4,22,2,37,'Grains'],
+ ['1 oz sliced roast beef',50,8,1,1.5,-3,'Protein'],
+ ['1 oz cheddar cheese',114,7,1,9,-10,'Protein'],
+ ['1 tbsp pickle relish',20,0,5,0,-24,'Extras'],
+ ['1 cup shredded iceberg lettuce',10,.6,2,.1,-23,'Produce'],
+ ['1 tbsp dill pickle slices',2,0,.5,0,-24,'Produce'],
+ ['1 cup chocolate sandwich cookie crumbs',600,6,94,25,57],
+ ['1 tbsp chocolate sprinkles',50,0,9,1.5,57]
+]){
+ const food=[name,k,p,c,f]
+ foods['Extra'+extras.length]=food
+ extras.push({food,category:category||'Snacks',pic,tags:''})
+}
 const pantryRows=Object.values(foods)
 // Quantities below are actual measures, e.g. cups of milk, teaspoons of sugar.
 function dish(source,name,group,time,amounts,method,section=''){
@@ -82,4 +110,45 @@ const bakePizza='Stretch dough into a small round. Spread with marinara, add top
 mealDish(213,'Personal Cheese Pizza',18,pizza,bakePizza)
 mealDish(214,'Personal Pepperoni Pizza',18,[...pizza,[225,.5]],bakePizza)
 mealDish(215,'Oven French Fries',22,[[15,1],[181,.5]],'Slice a chilled baked potato into sticks, toss with oil, and roast at 425°F until crisp, turning halfway.')
+const vanilla=pantryStart
+const dessert=(name,parts,method='Scoop into a bowl and layer on the toppings.')=>dish(-parts[0][0],name,'Snack',3,parts,method,'Desserts')
+dessert('Strawberry Sundae',[[vanilla,1],[29,.5],[238,2],[100,2]])
+dessert('Hot Fudge Sundae',[[vanilla,1],[239,2],[100,2],[161,.25]])
+dessert('Caramel Sundae',[[vanilla,1],[98,2],[100,2]])
+dessert('Banana Split',[[vanilla,.5],[235,.5],[236,.5],[32,1],[99,1],[100,2]])
+dessert('Cookies & Cream Sundae',[[vanilla,1],[252,.125],[239,1]])
+dessert('Strawberry Frozen Yogurt Cup',[[237,.5],[29,.5],[227,1]])
+dessert('Chocolate Dipped Strawberries',[[29,1],[173,1]],'Melt chocolate in short microwave bursts, stirring often. Dip dry berries and chill.')
+dessert('Peanut Butter Banana Bites',[[32,1],[178,1],[227,1]],'Slice banana, spread with peanut butter and press chocolate chips on top.')
+for(const [name,parts] of [
+ ['Strawberry Milkshake',[[vanilla,1],[29,.5],[58,.5],[238,1]]],
+ ['Chocolate Milkshake',[[235,1],[58,.5],[99,1]]],
+ ['Vanilla Milkshake',[[vanilla,1],[58,.5],[229,.25]]],
+ ['Strawberry Banana Smoothie',[[29,1],[32,1],[26,.5],[58,.5]]],
+ ['Mango Pineapple Smoothie',[[241,.5],[36,.5],[26,.5],[107,4]]],
+ ['Strawberry Lemonade',[[29,.5],[219,2],[92,3],[216,8]]]
+])drink(-parts[0][0],name,parts,'Blend until smooth and pour into a glass.','Drinks')
+drink(-234,'Root Beer Float',[[240,8],[234,.5]],'Pour root beer over ice cream in a tall glass.','Drinks')
+for(const [name,parts,method] of [
+ ['Grilled Cheese Sandwich',[[128,2],[155,2],[180,.5]],'Butter the outside and toast in a skillet until golden on both sides.'],
+ ['BLT Sandwich',[[37,2],[137,3],[250,.5],[199,.5],[185,1]]],
+ ['Ham & Swiss Sandwich',[[130,2],[142,3],[156,1],[188,1]]],
+ ['Turkey Club Sandwich',[[37,2],[143,3],[137,2],[199,.5],[250,.5],[185,1]]],
+ ['Roast Beef & Cheddar Sandwich',[[223,1],[247,3],[248,1],[188,1]]],
+ ['Peanut Butter & Jelly Sandwich',[[128,2],[178,2],[197,1]]],
+ ['Egg Salad Sandwich',[[130,2],[139,2],[185,1],[188,1]],'Mash the eggs with mayo and mustard and spread between bread slices.'],
+ ['Classic Hot Dog',[[144,1],[246,1],[187,1],[188,1],[249,1]],'Heat the frank according to the package, tuck into bun and add toppings.'],
+ ['BBQ Pulled Pork Sandwich',[[147,4],[223,1],[75,2],[14,.5]]],
+ ['Chicken Caesar Salad',[[23,2],[0,4],[192,2],[157,1]],'Slice chicken and toss with romaine, dressing and Parmesan.'],
+ ['Loaded Nachos',[[165,2],[7,3],[68,.25],[18,.25],[195,1]],'Layer hot cooked beef and cheese over chips. Melt cheese under broiler and top with salsa and sour cream.'],
+ ['Baked Potato with Butter & Sour Cream',[[15,1],[180,1],[195,2]],'Split the warm potato and spoon on butter and sour cream.']
+])dish(-parts[0][0],name,'Lunch',6,parts,method||'Layer the filling and condiments inside the bread and serve.','Meals')
+for(const [name,parts] of [
+ ['Strawberry Yogurt Parfait',[[26,1],[29,.5],[28,.25],[95,.5]]],
+ ['Banana Peanut Butter Toast',[[37,1],[178,1],[32,.5]]],
+ ['Bagel with Cream Cheese',[[131,1],[194,2]]],
+ ['Cereal with Milk',[[125,1],[58,.5]]],
+ ['Avocado Egg Toast',[[37,1],[198,.5],[139,1]]],
+ ['Bacon Egg & Cheese Muffin',[[132,1],[137,2],[139,1],[155,1]]]
+])dish(-parts[0][0],name,'Breakfast',4,parts,'Slice any fruit or boiled egg. Assemble in the order listed and serve immediately.','Meals')
 }
