@@ -56,12 +56,47 @@ function results(){
 function detail(i,n=1){
  const r=recipes[i],liked=db.fav.includes(i)
  if(!r)return
- pop(r.name,`<div class=cover>${photo(i)}</div><small>${r.custom?"Homemade · makes "+r.yield:r.time+" min with prepared ingredients"} · per serving</small>
+ pop(r.name,`${r.custom||liked||db.titles?.[i]?'<button id=rename style="color:#4835bc">✎ Rename</button><form id=titleForm hidden><label>Recipe name<input required maxlength=70 name=title></label><div class=row><button type=button id=cancelTitle>Cancel</button><button class=cta>Save name</button></div></form>':''}<div class=cover>${photo(i)}</div><small>${r.custom?"Homemade · makes "+r.yield:r.time+" min with prepared ingredients"} · per serving</small>
  <p><b id=perServing>${macros(r.m)}</b></p><div class=row><button id=fav>${liked?'♥ Saved':'♡ Save'}</button><button id=shareRecipe onclick="share(${i})">Share recipe</button></div>
  <div id=batch></div><p>${esc(r.method)}</p>${r.prep?'<details><summary>Meal prep & storage</summary>'+storageTip+'</details>':''}<small>Nutrition estimates vary by brand. Use Quick add for exact label values.</small><button class=cta id=logbtn>Log serving · ${day}</button>`)
  modal.dataset.recipe=i;initBatch(r,n);if(r.custom)$("#fav").nextElementSibling.textContent="Share without photo"
+ if($('#rename'))setupRename(i)
  $('#fav').onclick=()=>{db.fav=liked?db.fav.filter(x=>x!==i):[...db.fav,i];save();render();detail(i,+$("#batch strong").textContent)}
  $('#logbtn').onclick=()=>portion({name:r.name,m:batchTotals(),qty:1,meal:meal||r.group})
+}
+function setupRename(i){
+ const r=recipes[i],button=$('#rename'),form=$('#titleForm'),input=form.elements.title
+ const close=()=>{form.hidden=true;button.hidden=false;button.focus({preventScroll:true})}
+ button.onclick=()=>{
+  input.value=r.name
+  input.setCustomValidity('')
+  button.hidden=true
+  form.hidden=false
+  input.focus()
+  input.select()
+ }
+ $('#cancelTitle').onclick=close
+ input.oninput=()=>input.setCustomValidity('')
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const name=input.value.trim()
+  if(name===r.name)return close()
+  if(!name||recipes.some((x,j)=>j!==i&&x.name.toLowerCase()===name.toLowerCase())||idFor(name)>=0){
+   input.setCustomValidity('Choose a unique recipe name.')
+   input.reportValidity()
+   return
+  }
+  const old=db,custom=!!r.custom,id=custom?i-builtins:i
+  db={...db,oldNames:[{name:r.name,custom,id},...(db.oldNames||[]).filter(x=>x.name!==r.name)]}
+  if(custom)db.mine=db.mine.map((x,j)=>j===id?{...x,name}:x)
+  else db.titles={...db.titles,[i]:name}
+  if(!save()){db=old;return}
+  r.name=name
+  $('dialog h2').textContent=name
+  close()
+  render()
+  toast('Recipe renamed')
+ }
 }
 async function share(i){
  const r=recipes[i]
@@ -126,7 +161,7 @@ function goals(){
  main.innerHTML=`<h1>Daily goals</h1><form class=card><label>My focus<select name=mode>${modes.map(n=>`<option value="${n}" ${db.mode===n?'selected':''}>${n==='Build muscle'?'Build muscle / bulk':n}</option>`).join('')}</select></label><p class=sub>Choose a focus to fill in example targets for adults, based on 2,000 maintenance calories. These are editable examples, not personalized estimates. Adjust water for your activity and climate. Leave any target blank to skip it.</p><div class=pair><button type=button id=preset>Use defaults</button><button type=button id=revert>Undo changes</button></div>${fields(db.goals)}${hydration()}<button class=cta>Save goals</button></form>
  <button onclick="calendar()">Download daily water alerts · 9am, noon, 3pm, 6pm</button><p class=sub>Calendar alerts repeat independently of your water log. Remove them in Calendar.</p><h2>On this device</h2><p>Your diary, goals and favorites stay in this browser. Clearing site data can erase them. Export before switching devices or browsers. Keep your backup private.</p>
  <button onclick="backup()">Export backup</button><label>Restore a Macro & Cheese backup<input type=file accept=".json" onchange="restore(this.files[0])"></label>
- <button type=button class=cta onclick="shareApp()">Share Macro &amp; Cheese</button><p><a href="og-mighty-mac.jpg" target="_blank" rel="noopener">Open the share image</a></p><h2>App updates</h2><p>Version 15 · <a href="./update.html">Check for updates</a></p><h2>Install</h2><p>On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, use Install app in Chrome. Start logging in the installed app.</p>`
+ <button type=button class=cta onclick="shareApp()">Share Macro &amp; Cheese</button><p><a href="og-mighty-mac.jpg" target="_blank" rel="noopener">Open the share image</a></p><h2>App updates</h2><p>Version 16 · <a href="./update.html">Check for updates</a></p><h2>Install</h2><p>On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, use Install app in Chrome. Start logging in the installed app.</p>`
  const form=$('form'), focus=form.elements.mode
  function apply(){
   const values=presets[focus.value]||[]
@@ -162,7 +197,7 @@ if('serviceWorker' in navigator){
  const check=()=>{
   const channel=new MessageChannel()
   channel.port1.onmessage=e=>{
-   if(Number(e.data)>15){
+   if(Number(e.data)>16){
     if(modal.open)modal.addEventListener('close',()=>location.reload(),{once:true})
     else location.reload()
    }
@@ -170,7 +205,7 @@ if('serviceWorker' in navigator){
   sw.controller?.postMessage('build',[channel.port2])
  }
  sw.addEventListener('controllerchange',check)
- sw.register('./sw.js?build=15',{updateViaCache:'none'}).then(reg=>{
+ sw.register('./sw.js?build=16',{updateViaCache:'none'}).then(reg=>{
   check()
   document.addEventListener('visibilitychange',()=>{
    if(!document.hidden){check();reg.update().catch(()=>{})}

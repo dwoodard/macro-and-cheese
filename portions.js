@@ -90,7 +90,14 @@ function saveVariation(){
  builder()
  parts=batchParts.map(p=>({...p}))
  const form=$('#build')
- form.elements.title.value=(r.name+' (my version)').slice(0,70)
+ const base=r.name.replace(/(?: \(my version(?: \d+)?\))+$/i,'')
+ let n=1,title
+ do{
+  const suffix=n===1?' (my version)':' (my version '+n+')'
+  title=base.slice(0,70-suffix.length).trimEnd()+suffix
+  n++
+ }while(recipes.some(x=>x.name.toLowerCase()===title.toLowerCase()))
+ form.elements.title.value=title
  form.elements.group.value=r.group
  form.elements.count.value=batchSize
  form.elements.notes.value=r.method

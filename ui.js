@@ -1,5 +1,12 @@
 const catalog=Object.values(foods)
 const builtins=recipes.length
+const originalNames=recipes.map(r=>r.name)
+function recipeIndex(name){
+ const current=recipes.findIndex(x=>x.name===name)
+ if(current>=0)return current
+ const former=db.oldNames?.find(x=>x.name===name)
+ return former?(former.custom?builtins:0)+former.id:originalNames.indexOf(name)
+}
 function migrateFavorites(data){
  const old=data.builtinCount??previousRecipeCount
  if(old!==builtins)data.fav=data.fav.map(i=>i<old?i:i+builtins-old)
@@ -10,6 +17,7 @@ function initialize(){
  db.water??={}
  db.mine??=[]
  recipes.length=builtins
+ recipes.forEach((r,i)=>r.name=db.titles?.[i]||originalNames[i])
  db.mine.forEach(x=>recipes.push({...x,custom:true,items:x.parts.map(p=>catalog[p.id][0]),m:sum(x.parts.map(p=>({qty:p.qty,m:catalog[p.id].slice(1)}))).map(v=>v/x.yield)}))
 }
 function art(sheet,pos){
@@ -34,7 +42,7 @@ function photo(i){
 }
 const idFor=s=>catalog.findIndex(x=>x[0]===s)
 function rowImage(r){
- const i=recipes.findIndex(x=>x.name===r.name)
+ const i=recipeIndex(r.name)
  return i>=0?photo(i):idFor(r.name)>=0?ingredient(idFor(r.name)):''
 }
 const color=['#f18a28','#f04f80','#309cfc','#18b58d']
@@ -117,7 +125,7 @@ function suggestions(){
  const seen=new Set(),used=new Set()
  for(const d of Object.keys(db.log).sort().reverse().filter(d=>d<=day)){
   for(const r of db.log[d]){
-   const i=recipes.findIndex(x=>x.name===r.name)
+   const i=recipeIndex(r.name)
    if(i>=0){seen.add(i);recipes[i].items.forEach(x=>used.add(x))}
    else used.add(r.name)
   }
@@ -197,6 +205,8 @@ function calc(){
  $('#estimate').innerHTML='<p>Whole batch</p>'+chips(m)+'<p>Per serving</p>'+chips(m.map(x=>x/Math.max(1,+$('#build').count.value)))
 }
 function validateExtras(b){
+ if(b.titles!==undefined&&(!b.titles||b.titles.constructor!==Object||Object.entries(b.titles).some(([k,v])=>!/^\d+$/.test(k)||+k>=builtins||typeof v!=='string'||!v.trim()||v.length>70)))throw Error()
+ if(b.oldNames!==undefined&&(!Array.isArray(b.oldNames)||b.oldNames.some(x=>typeof x.name!=='string'||typeof x.custom!=='boolean'||!Number.isInteger(x.id)||x.id<0||x.id>=(x.custom?b.mine?.length||0:builtins))))throw Error()
  if(b.mine!==undefined&&!Array.isArray(b.mine))throw Error()
  if(b.water&& (b.water.constructor!==Object||Object.values(b.water).some(v=>!Number.isFinite(v)||v<0)))throw Error()
  if(b.wg!=null&&!Number.isFinite(b.wg))throw Error()
