@@ -65,3 +65,15 @@ dialog:has(#scanForm) .upload input{position:absolute;inset:0;opacity:0;margin:0
 dialog:has(#scanForm) .upload:focus-within{outline:2px solid #4935c5}
 #scanStatus{font-size:14px;color:#4a526b}
 #scanForm label{min-width:0}
+.productSearch{margin:4px 0 12px}
+.productSearch input{margin:0}
+#findProduct,.productMatch .use{background:#5341d6;color:white}
+#lookup{white-space:nowrap}
+.productMatch{background:white;padding:12px;margin-bottom:10px;border-radius:17px}
+.productMatch .row,#chosenPhoto{justify-content:flex-start;overflow-wrap:anywhere}
+.productMatch small{display:block;margin-top:4px}
+.productMatch p{font-size:13px;margin:9px 0}
+.productMatch button{padding:7px;font-size:13px}
+.productMatch img,#chosenPhoto img{width:92px;height:76px;object-fit:contain;flex:none}
+#chosenPhoto{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.art.packagePhoto{object-fit:contain;background:white}

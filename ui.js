@@ -26,6 +26,7 @@ function art(sheet,pos){
  return `<span aria-hidden="true" class="art s${sheet}" style="background-size:${w*100}% ${h*100}%;background-position:${pos%w*100/(w-1)}% ${Math.floor(pos/w)*100/(h-1)}%"></span>`
 }
 function ingredient(id){
+ if(id>=labelBase&&db.scans[id-labelBase]?.image)return `<img class="art packagePhoto" src="${esc(db.scans[id-labelBase].image)}" alt="">`
  if(id>=labelBase)return '<span class="art packageIcon" aria-hidden="true">▥</span>' 
  if(id>=extraStart){
   const pic=extras[id-extraStart].pic
