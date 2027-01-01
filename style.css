@@ -43,3 +43,19 @@ header span{display:flex;align-items:center;font-weight:900;letter-spacing:-.055
 #tracker{font-variant-numeric:tabular-nums}
 #tracker .ring{position:relative}
 #tracker .ring b{position:absolute;inset:7px;height:auto;line-height:1}
+
+dialog h2:has(#rename){flex:1;min-width:0}
+#rename{font:inherit;letter-spacing:inherit;text-align:left;background:none;padding:0;overflow-wrap:anywhere}
+#rename span+span{color:#5844dc;font-size:18px}
+#titleForm{display:flex;gap:4px}
+#titleForm input{margin:0;font-size:18px;font-weight:700;padding:6px;border-radius:10px}
+#titleForm button{padding:0;width:38px;flex-shrink:0;color:#4936c9}
+.journalBar{position:sticky;bottom:-17px;margin:14px -17px -17px;padding:10px 16px 15px;background:#f6f7fc;box-shadow:0 -5px 16px #2024440c;z-index:3}
+.journalBar .cta{margin:0;background:#5341d6}
+.journalBar button:disabled{opacity:.5}
+.journalBar label{flex:1;min-width:0;font-size:12px}
+.journalBar label:first-child{flex:1.6}
+.journalBar input,.journalBar select{padding:6px}
+#half{align-self:end;font-size:13px;padding:5px}
+#journalTotal{margin:9px 0}
+dialog:has(.journalBar){scroll-padding-bottom:90px}

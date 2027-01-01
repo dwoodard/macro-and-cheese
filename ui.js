@@ -161,7 +161,14 @@ function drink(delta){db.water[day]=Math.max(0,(db.water[day]||0)+delta);save();
 let parts=[],picture=''
 function builder(){
  parts=[];picture=''
- pop('My recipe',`<form id=build><label class=upload>Take or choose a photo<input type=file accept="image/*" onchange="attach(this)"></label><div id=preview></div><label>Recipe name<input name=title maxlength=70 required></label><div class=pair><label>Meal<select name=group>${meals.map(n=>'<option>'+n+'</option>').join('')}</select></label><label>Batch servings<input name=count type=number required min=1 max=100 value=1 oninput="calc()"></label></div><label>Instructions (optional)<textarea name=notes maxlength=2000></textarea></label><div id=parts></div><div id=estimate></div><button class=cta id=create>Save recipe</button></form><h3>Add ingredients</h3><small>Enter the amount used in the entire recipe. Choose a different variety or unit as needed.</small>${finder(true)}`)
+ pop('My recipe',`<form id=build><label class=upload>Take or choose a photo<input type=file accept="image/*" onchange="attach(this)"></label><div id=preview></div><label>Recipe name<input name=title maxlength=70 required></label><div class=pair><label>Meal<select name=group>${meals.map(n=>'<option>'+n+'</option>').join('')}</select></label><label>Batch servings<input name=count type=number required min=1 max=100 value=1 oninput="calc()"></label></div><label>Instructions (optional)<textarea name=notes maxlength=2000></textarea></label><div id=parts></div><div id=estimate></div><button class=cta id=create>Save recipe</button></form><h3>Add ingredients</h3><small>Enter the amount used in the entire recipe. Choose a different variety or unit as needed.</small>${finder(true)}${journalBar()}`)
+ const build=$('#build')
+ modal.refreshJournal=setupJournal(()=>{
+  if(!parts.length||!build.checkValidity()||!build.elements.title.value.trim()||parts.some(p=>!(p.qty>0)))return null
+  return {name:build.elements.title.value.trim(),group:build.elements.group.value,m:sum(parts.map(p=>({qty:p.qty,m:catalog[p.id].slice(1)}))).map(v=>v/+build.count.value)}
+ })
+ build.oninput=calc
+ calc()
  $('#build').onsubmit=e=>{
   e.preventDefault()
   const f=new FormData(e.target),name=f.get('title').trim()
@@ -201,6 +208,8 @@ function partRows(){
  calc()
 }
 function calc(){
+ $('#logbtn').disabled=!parts.length||!$('#build').checkValidity()||!$('#build').elements.title.value.trim()
+ modal.refreshJournal?.()
  const m=sum(parts.map(p=>({qty:p.qty,m:catalog[p.id].slice(1)})))
  $('#estimate').innerHTML='<p>Whole batch</p>'+chips(m)+'<p>Per serving</p>'+chips(m.map(x=>x/Math.max(1,+$('#build').count.value)))
 }

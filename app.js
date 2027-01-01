@@ -14,6 +14,7 @@ function save(){
 }
 function toast(t){clearTimeout(timer);$('#notice').textContent=t;$('#notice').hidden=false;timer=setTimeout(()=>$('#notice').hidden=true,2400)}
 function pop(title,html){
+ modal.refreshJournal=null
  modal.innerHTML='<div class=row><h2>'+esc(title)+'</h2><button aria-label="Close" onclick="modal.close()">✕</button></div>'+html
  modal.showModal();modal.scrollTop=0
 }
@@ -56,17 +57,66 @@ function results(){
 function detail(i,n=1){
  const r=recipes[i],liked=db.fav.includes(i)
  if(!r)return
- pop(r.name,`${r.custom||liked||db.titles?.[i]?'<button id=rename style="color:#4835bc">✎ Rename</button><form id=titleForm hidden><label>Recipe name<input required maxlength=70 name=title></label><div class=row><button type=button id=cancelTitle>Cancel</button><button class=cta>Save name</button></div></form>':''}<div class=cover>${photo(i)}</div><small>${r.custom?"Homemade · makes "+r.yield:r.time+" min with prepared ingredients"} · per serving</small>
+ pop(r.name,`<div class=cover>${photo(i)}</div><small>${r.custom?"Homemade · makes "+r.yield:r.time+" min with prepared ingredients"} · per serving</small>
  <p><b id=perServing>${macros(r.m)}</b></p><div class=row><button id=fav>${liked?'♥ Saved':'♡ Save'}</button><button id=shareRecipe onclick="share(${i})">Share recipe</button></div>
- <div id=batch></div><p>${esc(r.method)}</p>${r.prep?'<details><summary>Meal prep & storage</summary>'+storageTip+'</details>':''}<small>Nutrition estimates vary by brand. Use Quick add for exact label values.</small><button class=cta id=logbtn>Log serving · ${day}</button>`)
+ <div id=batch></div><p>${esc(r.method)}</p>${r.prep?'<details><summary>Meal prep & storage</summary>'+storageTip+'</details>':''}<small>Nutrition estimates vary by brand. Use Quick add for exact label values.</small>${journalBar()}`)
  modal.dataset.recipe=i;initBatch(r,n);if(r.custom)$("#fav").nextElementSibling.textContent="Share without photo"
- if($('#rename'))setupRename(i)
+ if(r.custom||liked||db.titles?.[i])setupRename(i)
  $('#fav').onclick=()=>{db.fav=liked?db.fav.filter(x=>x!==i):[...db.fav,i];save();render();detail(i,+$("#batch strong").textContent)}
- $('#logbtn').onclick=()=>portion({name:r.name,m:batchTotals(),qty:1,meal:meal||r.group})
+ modal.refreshJournal=setupJournal(()=>$('#logbtn').disabled?null:{name:r.name,group:r.group,m:batchNutrition()})
+}
+function journalBar(){
+ return `<div class=journalBar><button type=button class=cta id=logbtn>＋ Add to today’s meals</button>
+ <form id=journalForm hidden>
+ ${day!==today()||page===4?'<label>Diary date<input type=date name=logdate required value="'+today()+'"></label>':''}
+ <div class=row><label>Meal<select name=meal>${meals.map(n=>'<option>'+n+'</option>').join('')}</select></label>
+ <label>Servings<input name=qty type=number required min=.01 max=1000 step=any inputmode=decimal value=1></label>
+ <button type=button id=half>½ serving</button></div>
+ <div id=journalTotal></div>
+ <div class=row><button type=button id=backEdit>Back</button><button class=cta id=addMeal>Add to today</button></div>
+ </form></div>`
+}
+function setupJournal(recipe){
+ const form=$('#journalForm'),open=$('#logbtn')
+ const close=()=>{form.hidden=true;open.hidden=false}
+ const refresh=()=>{
+  const values=recipe()
+  $('#addMeal').disabled=!values||!form.qty.validity.valid
+  $('#addMeal').textContent=form.logdate&&form.logdate.value!==today()?'Add to diary':'Add to today'
+  $('#journalTotal').innerHTML=values?chips(values.m.map(x=>x*Number(form.qty.value))):'Check ingredient amounts.'
+ }
+ open.onclick=()=>{
+  if($('#titleForm')&&!$('#titleForm').hidden){$('#titleForm').requestSubmit();if(!$('#titleForm').hidden)return}
+  if(!recipe())return
+  form.meal.value=meal||recipe().group
+  open.hidden=true
+  form.hidden=false
+  refresh()
+ }
+ $('#backEdit').onclick=close
+ $('#half').onclick=()=>{form.qty.value='.5';refresh()}
+ form.oninput=refresh
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const values=recipe()
+  if(!values)return
+  const date=form.logdate?.value||today(),rows=db.log[date]??=[]
+  rows.push({name:values.name,m:values.m,qty:+form.qty.value,meal:form.meal.value})
+  if(!save()){rows.pop();return}
+  day=date
+  modal.close()
+  go(0)
+  toast('Added to '+form.meal.value)
+ }
+ return ()=>{if(!form.hidden)refresh()}
 }
 function setupRename(i){
+ const heading=$('dialog h2')
+ heading.innerHTML='<button id=rename aria-label="Edit recipe name"><span></span> <span aria-hidden="true">✎</span></button><form id=titleForm hidden><input aria-label="Recipe name" required maxlength=70 name=title enterkeyhint=done><button aria-label="Save name">✓</button><button type=button aria-label="Cancel rename" id=cancelTitle>↶</button></form>'
  const r=recipes[i],button=$('#rename'),form=$('#titleForm'),input=form.elements.title
+ button.firstChild.textContent=r.name
  const close=()=>{form.hidden=true;button.hidden=false;button.focus({preventScroll:true})}
+ input.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();close()}}
  button.onclick=()=>{
   input.value=r.name
   input.setCustomValidity('')
@@ -92,7 +142,7 @@ function setupRename(i){
   else db.titles={...db.titles,[i]:name}
   if(!save()){db=old;return}
   r.name=name
-  $('dialog h2').textContent=name
+  button.firstChild.textContent=name
   close()
   render()
   toast('Recipe renamed')
@@ -161,7 +211,7 @@ function goals(){
  main.innerHTML=`<h1>Daily goals</h1><form class=card><label>My focus<select name=mode>${modes.map(n=>`<option value="${n}" ${db.mode===n?'selected':''}>${n==='Build muscle'?'Build muscle / bulk':n}</option>`).join('')}</select></label><p class=sub>Choose a focus to fill in example targets for adults, based on 2,000 maintenance calories. These are editable examples, not personalized estimates. Adjust water for your activity and climate. Leave any target blank to skip it.</p><div class=pair><button type=button id=preset>Use defaults</button><button type=button id=revert>Undo changes</button></div>${fields(db.goals)}${hydration()}<button class=cta>Save goals</button></form>
  <button onclick="calendar()">Download daily water alerts · 9am, noon, 3pm, 6pm</button><p class=sub>Calendar alerts repeat independently of your water log. Remove them in Calendar.</p><h2>On this device</h2><p>Your diary, goals and favorites stay in this browser. Clearing site data can erase them. Export before switching devices or browsers. Keep your backup private.</p>
  <button onclick="backup()">Export backup</button><label>Restore a Macro & Cheese backup<input type=file accept=".json" onchange="restore(this.files[0])"></label>
- <button type=button class=cta onclick="shareApp()">Share Macro &amp; Cheese</button><p><a href="og-mighty-mac.jpg" target="_blank" rel="noopener">Open the share image</a></p><h2>App updates</h2><p>Version 16 · <a href="./update.html">Check for updates</a></p><h2>Install</h2><p>On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, use Install app in Chrome. Start logging in the installed app.</p>`
+ <button type=button class=cta onclick="shareApp()">Share Macro &amp; Cheese</button><p><a href="og-mighty-mac.jpg" target="_blank" rel="noopener">Open the share image</a></p><h2>App updates</h2><p>Version 17 · <a href="./update.html">Check for updates</a></p><h2>Install</h2><p>On iPhone, open in Safari and choose Share → Add to Home Screen. On Android, use Install app in Chrome. Start logging in the installed app.</p>`
  const form=$('form'), focus=form.elements.mode
  function apply(){
   const values=presets[focus.value]||[]
@@ -197,7 +247,7 @@ if('serviceWorker' in navigator){
  const check=()=>{
   const channel=new MessageChannel()
   channel.port1.onmessage=e=>{
-   if(Number(e.data)>16){
+   if(Number(e.data)>17){
     if(modal.open)modal.addEventListener('close',()=>location.reload(),{once:true})
     else location.reload()
    }
@@ -205,7 +255,7 @@ if('serviceWorker' in navigator){
   sw.controller?.postMessage('build',[channel.port2])
  }
  sw.addEventListener('controllerchange',check)
- sw.register('./sw.js?build=16',{updateViaCache:'none'}).then(reg=>{
+ sw.register('./sw.js?build=17',{updateViaCache:'none'}).then(reg=>{
   check()
   document.addEventListener('visibilitychange',()=>{
    if(!document.hidden){check();reg.update().catch(()=>{})}

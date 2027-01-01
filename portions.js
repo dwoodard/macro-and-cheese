@@ -70,6 +70,9 @@ function logPart(i){
  const p=batchParts[i]
  if(p.qty>0)instant(p.id,true,p.qty)
 }
+function batchNutrition(){
+ return sum(batchParts.map(p=>({qty:p.qty,m:catalog[p.id].slice(1)}))).map(v=>v/batchSize)
+}
 function batchTotals(){
  const m=sum(batchParts.map(p=>({qty:p.qty,m:catalog[p.id].slice(1)})))
  const valid=batchParts.length>0&&batchParts.every(p=>p.qty>0)&&!$('#batch .part input:invalid')
@@ -83,6 +86,7 @@ function batchTotals(){
  $('#saveVariation').disabled=$('#logbtn').disabled=!valid
  $('#fav').hidden=batchDirty
  $('#shareRecipe').hidden=batchDirty
+ modal.refreshJournal?.()
  return m.map(v=>v/batchSize)
 }
 function saveVariation(){
