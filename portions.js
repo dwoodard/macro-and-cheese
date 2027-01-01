@@ -9,6 +9,12 @@ const alternatives=[
 const variantArt=[41,41,41,41,41,41,0,1,7,13,13,10,11,26,26,27,44,40,19]
 const fmtAmount=x=>Number(x.toFixed(5))
 function info(id){
+ if(id>=labelBase){
+  const x=db.scans[id-labelBase],grams=x.size.match(/(\d+(?:\.\d+)?)\s*g\b/i)
+  const units={serving:1}
+  if(+grams?.[1]>0){units.g=+grams[1];units.oz=units.g/28.349523125}
+  return {base:1,label:x.name+' ('+x.size+')',group:[id],units}
+ }
  const raw=catalog[id][0]
  const [,amount,unit,label]=raw.match(/^([¼½¾]|\d+) (?:(fl oz|oz|cups?|tbsp|tsp) )?(.+)$/)
  const base=({'¼':.25,'½':.5,'¾':.75})[amount]||Number(amount)
@@ -22,12 +28,12 @@ function amountName(row){
  const {base,label,units}=info(id)
  const u=Object.hasOwn(units,row.unit)?row.unit:Object.keys(units)[0]
  const value=fmtAmount(row.qty*base*units[u])
- return value+' '+(u==='count'?'':u+' ')+label
+ return value+' '+(u==='count'?'':u+' ')+esc(label)
 }
 function controls(p,fn){
  const {base,label,group,units}=info(p.id)
  const u=Object.hasOwn(units,p.unit)?p.unit:Object.keys(units)[0]
- const name=group.length===1?'<b>'+label+'</b>':`<select aria-label="Ingredient option" onchange="${fn},this,'id')">${group.map(k=>`<option value="${k}" ${k===p.id?'selected':''}>${info(k).label}</option>`).join('')}</select>`
+ const name=group.length===1?'<b>'+esc(label)+'</b>':`<select aria-label="Ingredient option" onchange="${fn},this,'id')">${group.map(k=>`<option value="${k}" ${k===p.id?'selected':''}>${info(k).label}</option>`).join('')}</select>`
  return `<div class=amount>${name}<div class=row><input type=number required aria-label="Amount" name=qty step=any min=.00001 max=100000 inputmode=decimal value="${fmtAmount(p.qty*base*units[u])}" oninput="${fn},this,'qty')"><select aria-label="Unit" onchange="${fn},this,'unit')">${Object.keys(units).map(x=>`<option ${x===u?'selected':''}>${x}</option>`).join('')}</select></div></div>`
 }
 function adjust(p,el,field){

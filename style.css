@@ -59,3 +59,9 @@ dialog h2:has(#rename){flex:1;min-width:0}
 #half{align-self:end;font-size:13px;padding:5px}
 #journalTotal{margin:9px 0}
 dialog:has(.journalBar){scroll-padding-bottom:90px}
+.packageIcon{display:grid;place-items:center;background:#e6e2ff;color:#5243ba;font-size:32px}
+dialog:has(#scanForm) .upload{position:relative;text-align:center;color:#4935c5;cursor:pointer}
+dialog:has(#scanForm) .upload input{position:absolute;inset:0;opacity:0;margin:0;height:100%}
+dialog:has(#scanForm) .upload:focus-within{outline:2px solid #4935c5}
+#scanStatus{font-size:14px;color:#4a526b}
+#scanForm label{min-width:0}

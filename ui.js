@@ -13,6 +13,7 @@ function migrateFavorites(data){
  data.builtinCount=builtins
 }
 function initialize(){
+ loadLabels()
  migrateFavorites(db)
  db.water??={}
  db.mine??=[]
@@ -25,6 +26,7 @@ function art(sheet,pos){
  return `<span aria-hidden="true" class="art s${sheet}" style="background-size:${w*100}% ${h*100}%;background-position:${pos%w*100/(w-1)}% ${Math.floor(pos/w)*100/(h-1)}%"></span>`
 }
 function ingredient(id){
+ if(id>=labelBase)return '<span class="art packageIcon" aria-hidden="true">▥</span>' 
  if(id>=extraStart){
   const pic=extras[id-extraStart].pic
   if(pic>=0)return art(5+Math.floor(pic/36),pic%36)
@@ -40,7 +42,7 @@ function photo(i){
  if(i<120)return art(2,i%2?26:[25,27,28,29,30,31][(i-108)/2])
  return art(2,i<131?(i===120?32:i%2?33:34):i-131)
 }
-const idFor=s=>catalog.findIndex(x=>x[0]===s)
+const idFor=s=>catalog.findIndex(x=>x?.[0]===s)
 function rowImage(r){
  const i=recipeIndex(r.name)
  return i>=0?photo(i):idFor(r.name)>=0?ingredient(idFor(r.name)):''
@@ -114,7 +116,7 @@ function diary(){
  <select class=viewSwitch aria-label="Macro tracker view" onchange="chooseTracker(+this.value)">${trackerViews.map((v,i)=>`<option value="${i}" ${i===trackerMode?'selected':''}>${v}</option>`).join('')}</select></div>
  <div id=tracker>${tracker(t,g)}</div></section>
  <div class="water row"><button onclick="go(3)">💧 Water<br><small>${w} / ${db.wg||'—'} fl oz</small></button><div class=meter><div style="width:${db.wg?Math.min(100,w/db.wg*100):0}%"></div></div><button aria-label="Remove eight ounces" onclick="drink(-8)">−</button><button onclick="drink(8)">+ 8 oz</button></div>
- <div class=pair><button class=cta onclick="meal='';pantry()">＋ Ingredient</button><button class="cta camera" onclick="builder()"><svg class=cam viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg> Photo recipe</button></div>
+ <div class=pair><button class=cta onclick="meal='';pantry()">＋ Ingredient</button><button class="cta camera" onclick="builder()"><svg class=cam viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4v14H3z"/><circle cx="12" cy="13" r="4"/></svg> Photo recipe</button></div>${scanButton}
  <div class=rail>${suggestions()}</div>
  <div class=row><h2>Food diary</h2><button onclick="go(1)">Recipes ›</button></div>
  ${meals.map((n,j)=>{let group=rows.filter(r=>r.meal===n)
@@ -151,10 +153,10 @@ function instant(i,isFood=false,qty=1){
 }
 function foodList(choose=false,include=()=>true){
  const add=choose==="batch"?"appendBatch":"addPart"
- return catalog.map(([name,...m],i)=>!include(i)||preparedIds.has(i)?"":`<article class=tile data-id=${i}><button class=food onclick="${choose?add:'food'}(${i})">${ingredient(i)}<span class=grow><b>${name}</b>${chips(m)}</span></button><button class=plus aria-label="Add ${name}" onclick="${choose?add+'('+i+')':'instant('+i+',true)'}">+</button></article>`).join('')
+ return catalog.map(([name,...m],i)=>!include(i)||preparedIds.has(i)?"":`<article class=tile data-id=${i}><button class=food onclick="${choose?add:'food'}(${i})">${ingredient(i)}<span class=grow><b>${esc(name)}</b>${chips(m)}</span></button><button class=plus aria-label="Add ${esc(name)}" onclick="${choose?add+'('+i+')':'instant('+i+',true)'}">+</button></article>`).join('')
 }
 function pantry(){
- pop('Ingredients',`<p>Tap + to log the listed amount. Tap the food to change its variety, quantity or unit.</p><select aria-label="Meal" onchange="meal=this.value">${meals.map(n=>`<option ${meal===n?'selected':''}>${n}</option>`).join('')}</select>${finder()}`)
+ pop('Ingredients',`${scanButton}<p>Tap + to log the listed amount. Tap the food to change its variety, quantity or unit.</p><select aria-label="Meal" onchange="meal=this.value">${meals.map(n=>`<option ${meal===n?'selected':''}>${n}</option>`).join('')}</select>${finder()}`)
  meal=$('dialog select').value
 }
 function drink(delta){db.water[day]=Math.max(0,(db.water[day]||0)+delta);save();diary()}
@@ -214,6 +216,7 @@ function calc(){
  $('#estimate').innerHTML='<p>Whole batch</p>'+chips(m)+'<p>Per serving</p>'+chips(m.map(x=>x/Math.max(1,+$('#build').count.value)))
 }
 function validateExtras(b){
+ if(b.scans!==undefined&&(!Array.isArray(b.scans)||!b.scans.every(validLabel)))throw Error()
  if(b.titles!==undefined&&(!b.titles||b.titles.constructor!==Object||Object.entries(b.titles).some(([k,v])=>!/^\d+$/.test(k)||+k>=builtins||typeof v!=='string'||!v.trim()||v.length>70)))throw Error()
  if(b.oldNames!==undefined&&(!Array.isArray(b.oldNames)||b.oldNames.some(x=>typeof x.name!=='string'||typeof x.custom!=='boolean'||!Number.isInteger(x.id)||x.id<0||x.id>=(x.custom?b.mine?.length||0:builtins))))throw Error()
  if(b.mine!==undefined&&!Array.isArray(b.mine))throw Error()
@@ -221,7 +224,7 @@ function validateExtras(b){
  if(b.wg!=null&&!Number.isFinite(b.wg))throw Error()
  if(![undefined,0,30,60,120].includes(b.remind))throw Error()
  for(const x of b.mine||[]){
-  if(typeof x.name!=='string'||typeof x.method!=='string'||!meals.includes(x.group)||!Number.isInteger(x.yield)||x.yield<1||!x.parts.length||!x.parts.every(p=>Number.isInteger(p.id)&&catalog[p.id]&&Number.isFinite(p.qty)&&p.qty>0)||typeof x.photo!=='string'||x.photo&&!/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(x.photo))throw Error()
+  if(typeof x.name!=='string'||typeof x.method!=='string'||!meals.includes(x.group)||!Number.isInteger(x.yield)||x.yield<1||!x.parts.length||!x.parts.every(p=>Number.isInteger(p.id)&&(p.id>=labelBase?b.scans?.[p.id-labelBase]:catalog[p.id])&&Number.isFinite(p.qty)&&p.qty>0)||typeof x.photo!=='string'||x.photo&&!/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(x.photo))throw Error()
  }
 }
 function hydration(){

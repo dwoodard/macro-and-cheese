@@ -111,6 +111,7 @@ const extras=Object.entries(extraFoods).flatMap(([category,rows])=>rows.map(([na
 extras.forEach(({food},i)=>foods['Extra'+i]=food)
 
 function foodCategory(i){
+ if(i>=labelBase)return 'Scanned'
  if(i>=extraStart)return extras[i-extraStart].category
  if([41,57,58,59,60,61,62].includes(i))return 'Drinks'
  if([8,9,26,27,28,37,56,70,71,72].includes(i))return 'Breakfast'
@@ -120,7 +121,7 @@ function foodCategory(i){
  return 'Extras'
 }
 function finder(choose=false){
- return `<div class=finder><input type=search placeholder="Search ${catalog.length-preparedIds.size} ingredients" oninput="findFoods(this)"><div class=scroll>${['All','Recent','Coffee','Drinks','Breakfast','Protein','Snacks','Produce','Grains','Extras'].map(n=>`<button type=button class="${n==='All'?'active':''}" onclick="findFoods(this,true)">${n}</button>`).join('')}</div><small class=count>Look for lattes and other prepared foods in Recipes. Packaged items use typical label values.</small>${choose?'':'<button type=button class=cta hidden id=toRecipes onclick="searchPrepared()">Search Recipes</button>'}<div class=matches>${foodList(choose)}</div></div>`
+ return `<div class=finder><input type=search placeholder="Search ${Object.keys(catalog).length-preparedIds.size} ingredients" oninput="findFoods(this)"><div class=scroll>${['All','Recent','Scanned','Coffee','Drinks','Breakfast','Protein','Snacks','Produce','Grains','Extras'].map(n=>`<button type=button class="${n==='All'?'active':''}" onclick="findFoods(this,true)">${n}</button>`).join('')}</div><small class=count>Look for lattes and other prepared foods in Recipes. Packaged items use typical label values.</small>${choose?'':'<button type=button class=cta hidden id=toRecipes onclick="searchPrepared()">Search Recipes</button>'}<div class=matches>${foodList(choose)}</div></div>`
 }
 function findFoods(el,select=false){
  const box=el.closest('.finder'),list=box.querySelector('.matches')

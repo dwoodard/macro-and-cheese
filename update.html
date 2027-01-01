@@ -4,16 +4,16 @@
 <div hidden id=retry><button onclick="location.reload()">Retry</button> <a href="./">Open app</a></div>
 <script>
 const fail=()=>{document.querySelector('#status').textContent='The update hasn’t finished. Check your connection and retry.';document.querySelector('#retry').hidden=false}
-if(!navigator.serviceWorker)location.replace('./index.html?build=17')
+if(!navigator.serviceWorker)location.replace('./index.html?build=18')
 else{
  const sw=navigator.serviceWorker
  const check=()=>{
   const channel=new MessageChannel()
-  channel.port1.onmessage=e=>{if(Number(e.data)>=17)location.replace('./')}
+  channel.port1.onmessage=e=>{if(Number(e.data)>=18)location.replace('./')}
   sw.controller?.postMessage('build',[channel.port2])
  }
  sw.addEventListener('controllerchange',check)
  setTimeout(fail,30000)
- sw.register('./sw.js?build=17',{updateViaCache:'none'}).then(check).catch(fail)
+ sw.register('./sw.js?build=18',{updateViaCache:'none'}).then(check).catch(fail)
 }
 </script></html>
